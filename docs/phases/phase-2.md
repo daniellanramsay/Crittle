@@ -92,6 +92,7 @@ If a recording doesn't match its expectation because of the performance itself, 
 - **`tests/events.test.js`:** a held item survives the other input leaving; a second grab is refused; ownership ends when the grab or wand ends.
 - **`tests/behaviour.test.js`** (added to): `cursor:hide` floats a held item back once and ends the wand, and a later `grab:end` is ignored.
 - **`tests/scene.test.js`** (added to): the command icon lasts 1.5 s and a new tap restarts it; when the preview shows.
+- **`tests/hud.test.js`:** what the camera corner says, including both iPad cases after Don't Allow.
 
 ## Device test scripts
 

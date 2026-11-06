@@ -227,6 +227,20 @@ test('after that the cursor moves as far as the fingertips move', () => {
   assert.ok(Math.abs(atEnd.y - atStart.y - expectedY) < 2, `y moved ${atEnd.y - atStart.y}, expected ${expectedY}`);
 });
 
+test('opening the fingers does not drag what they hold', () => {
+  const where = { x: 300, y: 280 };
+  const steps = play([[10, open(where)], [90, pinched(where)], [4, open(where)]], { hitTest: () => 'food' });
+  const held = steps[99].state.cursor;
+  const [release] = named(steps, 'grab:end');
+  assert.ok(Math.hypot(release.x - held.x, release.y - held.y) < 1, `it moved ${Math.hypot(release.x - held.x, release.y - held.y)} units`);
+});
+
+test('one bad frame does not move the pinched cursor either', () => {
+  const where = { x: 300, y: 280 };
+  const steps = play([[10, open(where)], [90, pinched(where)], [1, open(where)]], { hitTest: () => 'food' });
+  assert.deepEqual(last(steps).state.cursor, steps[99].state.cursor);
+});
+
 test('a pinched cursor still stops at the edge of the scene', () => {
   const steps = play([[10, open({ x: 300, y: 280 })], [10, pinched({ x: 300, y: 280 })], [40, pinched({ x: 640, y: 480 })]]);
   const { x, y } = last(steps).state.cursor;

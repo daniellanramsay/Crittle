@@ -27,6 +27,8 @@ export function createDevPanel({ game, cfg }) {
   const takeNote = document.createElement('p');
   let take = null; // the recording under way: { file, phase, until }
   let recordButton = null;
+  let ratesShownAt = -Infinity;
+  let ratesText = [];
   let wasOpen = false;
 
   buildTime($('devpanel-time'));
@@ -316,9 +318,10 @@ export function createDevPanel({ game, cfg }) {
     endTake(`Saved ${file}: ${recording.frames.length} frames, ${seen} with a hand.`);
   }
 
+  // The pose and distances are live, for tuning; the rates change twice a
+  // second, so they can be read.
   function handsReadoutText() {
     const { readings, pose, stats, delegate, video } = game.hands.readout;
-    const measured = stats && stats.count > 1;
     const lines = [`Pose: ${pose}`];
     if (readings) {
       const { s, distances } = readings;
@@ -327,9 +330,17 @@ export function createDevPanel({ game, cfg }) {
         lines.push(`Thumb to ${finger}: ${distances[finger].toFixed(2)} s`);
       }
     }
-    lines.push(`Detection: ${measured ? `${stats.time.toFixed(1)} ms, ${stats.rate.toFixed(1)} fps` : '–'}`);
+    const now = performance.now();
+    if (now - ratesShownAt >= cfg.readoutsEveryMs) {
+      ratesShownAt = now;
+      const measured = stats && stats.count > 1;
+      ratesText = [
+        `Detection: ${measured ? `${stats.time.toFixed(1)} ms, ${stats.rate.toFixed(1)} fps` : '–'}`,
+        `Drawing: ${game.drawRate().toFixed(1)} fps`,
+      ];
+    }
+    lines.push(...ratesText);
     lines.push(`Delegate: ${delegate}`);
-    lines.push(`Drawing: ${game.drawRate().toFixed(1)} fps`);
     lines.push(`Video: ${video.width ? `${video.width} × ${video.height}` : '–'}`);
     return lines.join('\n');
   }

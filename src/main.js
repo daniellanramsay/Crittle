@@ -189,7 +189,7 @@ function changeSetting(change) {
 // first start.
 function turnOnCamera() {
   camera.start();
-  hands.load(() => hud.showMessage("Hand tracking couldn't start. Touch and mouse still work."));
+  hands.load(() => hud.showMessage("Hand tracking couldn't start. Touch and mouse still work. Close and reopen the app to try again."));
 }
 
 function setCameraSwitch(on) {

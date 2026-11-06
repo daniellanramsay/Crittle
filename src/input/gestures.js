@@ -68,7 +68,10 @@ export function classify(frame, previous, now, cfg) {
   const { pose, candidate } = taps.contact
     ? { pose: previous.pose, candidate: null } // a contact holds the pose (PLAN §6.4)
     : choosePose(previous, points, distances, now, gestures);
-  const place = taps.contact && previous.cursor
+  // The cursor holds still during a contact, and while a pinch is ending: the
+  // fingers are already opening then, which must not drag what they hold.
+  const holding = (taps.contact || (pose === 'pinch' && candidate)) && previous.cursor;
+  const place = holding
     ? { cursor: previous.cursor, pinchOffset: previous.pinchOffset }
     : placeCursor(previous, pose, smoothedPoints(smooth), frame.video, cfg);
   // Speed restarts at each pose change: a new pose moves the cursor at once,

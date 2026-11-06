@@ -136,6 +136,8 @@ Changes made after the plan doc, newest last. Each is already written into `docs
 | 2026-11-06 | `gestures.js` gains a third pure function, `advance`, which runs `classify` and `toEvents` and remembers what is held: state in, state out, with the filter's memory in that state (PLAN §6.4) | The app and the replay tests then share one path. `classify` has to know what is held, and only `toEvents` does the hit test. Daniella asked that it stays pure (rule 5) |
 | 2026-11-06 | Try again handles both iPad cases after Don't Allow: if the iPad asks again, carry on; if it fails straight away, the app says to close and reopen it to get the prompt back (PLAN §6.6) | Safari usually won't ask again until the app is closed and reopened (Daniella's change to the Phase 2 plan) |
 | 2026-11-06 | Phase 2 device script: step 1 checks the preview switched off, step 5 says about one tap a second and counts from the tap log, and step 10 gains Try again checks. Each new tap restarts the command icon with a small pop | The 1.5 s icon left no gap between taps a second apart, and two taps a second lose every other one to the 600 ms cooldown. Try again was in "Done when" with no device step, and a preview that is off is new on the iPad |
+| 2026-11-06 | While a pinch is ending, the cursor holds still (PLAN §6.4) | Found by running the app: the fingers are already opening during the 3 confirming detections, which dragged a released bowl about 70 units |
+| 2026-11-06 | The camera corner says "Starting hand tracking…" until the first detection, and the hint's 2 s count from then. On the laptop, a Try again that is refused as well points to the browser's site settings (PLAN §6.5, §6.6) | The first detection can take seconds, and the hint would have appeared while tracking was still loading. A browser remembers a blocked camera across restarts, so "close and reopen" would be wrong there |
 
 ---
 
@@ -183,7 +185,7 @@ Numbers the plan left to a phase (for example object positions in Phase 1, purr 
 | 2026-11-06 | 2 | Hand stroke speed | Measured over the last 100 ms, reusing touch's value | Hands and touch should feel the same |
 | 2026-11-06 | 2 | "Mostly" in the recordings table | At least 80% of frames with a hand | The brief gives no figure |
 | 2026-11-06 | 2 | No-hand check in replay | Starts 300 to 400 ms after the last frame with a hand | Matches the 400 ms in "Done when" |
-| 2026-11-06 | 2 | Command icon | 64 units across, centred at (422, 148); a new tap restarts it with a 0.2 s pop | Above the head, between the HUD and the placeholder's labels. The pop shows each tap even when icons overlap |
+| 2026-11-06 | 2 | Command icon | 64 units across, centred at (422, 148); a new tap restarts it with a 0.2 s pop from 1.3 times its size | Above the head, between the HUD and the placeholder's labels. The pop shows each tap even when icons overlap |
 | 2026-11-06 | 2 | Hand cursor | About 70 units across | Clear at every screen size |
 | 2026-11-06 | 2 | Preview dots | Radius 2 px | Phase 0's 4 px was for a 640 × 480 view |
 | 2026-11-06 | 2 | Tap log | The last 20 taps, numbered for each finger | Enough for one finger's 20-tap check |

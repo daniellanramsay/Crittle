@@ -464,7 +464,7 @@ A visible hand in no pose uses the palm centre and the open-hand cursor. Hand sp
 
 - Two detectors run side by side. The **pose detector** decides between open palm, pinch, point and none. The **tap detector** watches thumb-to-fingertip contacts.
 - Pose priority: pinch, then point, then open palm.
-- A new pose must be seen in 3 consecutive detections (about 100 ms) before it replaces the current one. Point also needs its 150 ms hold and pinch its 120 ms. Ending a pinch needs the 3 detections too, so one bad frame can't drop a bowl.
+- A new pose must be seen in 3 consecutive detections (about 100 ms) before it replaces the current one. Point also needs its 150 ms hold and pinch its 120 ms. Ending a pinch needs the 3 detections too, so one bad frame can't drop a bowl, and the cursor holds still meanwhile, so opening the fingers can't drag what they hold.
 - While a thumb-to-fingertip contact is in progress, the pose stays as it was and the cursor holds still, so a tap never disturbs petting or the wand. The hold lasts at most 450 ms, the longest a tap can be, and that finger must open past 0.45 *s* before it can tap again, so a thumb resting by a curled finger can't freeze the hand.
 - No tap can start while a pinch is active or an item is held. One contact runs at a time, the nearest finger counts, and a contact that began during a pinch never counts.
 - Pinch and taps cannot be confused: a pinch needs the index tip near the thumb, and a tap needs it far away.
@@ -474,14 +474,14 @@ A visible hand in no pose uses the palm centre and the open-hand cursor. Hand sp
 
 - The cursor shows the current gesture: an open hand, a closed claw while pinching, or the wand while pointing.
 - A mirrored 160 × 120 camera preview with landmark dots sits in a corner and can be switched off in settings (`settings.preview`).
-- The preview appears automatically, with "Show your hand to the camera", when no hand has been seen for 2 s while the camera is on.
+- The preview appears automatically, with "Show your hand to the camera", when no hand has been seen for 2 s while the camera is on. The 2 s count from the first detection; until then, which can take seconds, the screen says "Starting hand tracking…".
 
 ### 6.6 Camera lifecycle
 
 - **First start from a tap.** After each launch, the camera starts only when Daniella taps "Turn on camera". On iPad, Home Screen web apps currently ask for camera permission again on every launch (WebKit bug 215884, comments 28 to 32), and the tap makes that prompt expected rather than surprising.
 - **Stop when not needed.** Stop all camera tracks when the page is hidden, when the mini view opens, or when the camera switch is off. If the camera was running, restart it on return; the iPad may ask permission again.
 - **Recover from failure.** If the camera fails to start, or its stream ends within 3 s, show "Camera didn't start" with a Try again button. If the stream ends unexpectedly later, show the failed state with Try again too. Intermittent start failures in Home Screen apps are a known WebKit issue (WebKit bug 282327). Touch and mouse keep working throughout.
-- **After Don't Allow on the iPad.** Safari usually won't ask again until the app is closed and reopened, so Try again handles both cases: if the iPad asks, carry on; if it fails straight away, the app says to close and reopen it to get the prompt back.
+- **After Don't Allow on the iPad.** Safari usually won't ask again until the app is closed and reopened, so Try again handles both cases: if the iPad asks, carry on; if it fails straight away, the app says to close and reopen it to get the prompt back. A browser on the laptop remembers a blocked camera across restarts, so there the message points to its site settings instead.
 
 ### 6.7 Touch and mouse (A1)
 
