@@ -44,6 +44,7 @@ Not in the original request. Each is included unless struck.
 | A8 | A Pause speed in the developer panel's Time tab | 1 | Confirmed (1 Nov 2026) | In-app decay keeps running while you read and click; paused, the developer checks give exact values however long they take |
 | A9 | The Time tab's "Done" line lists all five meters | 1 | Confirmed (6 Nov 2026) | The open panel can cover the meters on a narrow screen, and the checks read them with it open |
 | A10 | `tools/krita-setup.py`: a Krita Python script, run in Scripter, that creates a new 2048 × 2048 art document (RGB/Alpha, 8-bit, sRGB, transparent) with the 29 groups from ART-GUIDE §3, each holding that part's layers from §4, named exactly. It only ever creates a new document and never opens or changes an existing file | 2, before the hand work | Confirmed (6 Nov 2026) | 29 groups and well over 100 exactly named layers are slow to set up by hand, and a typo would only show when the Phase 5 build reads the file. Daniella wants to draw while Phases 2 to 4 are built |
+| A11 | Two helpers on the Record button in the Hands tab: pick which of the eight recordings you are making, so the file downloads with its exact name, and a 3 s countdown before the 10 s starts | 2 | Confirmed (6 Nov 2026) | Eight hand-typed names are easy to get wrong, and the countdown gives time to move from the mouse into the pose |
 
 Further additions approved during the build get the next number (A7, A8, …) and a row here.
 
@@ -123,6 +124,18 @@ Changes made after the plan doc, newest last. Each is already written into `docs
 | 2026-11-06 | The Phase 5 build skips empty layers instead of reporting them (PLAN §8.8, ART-GUIDE §4, Phase 5 brief) | The setup script creates each part's layers up front, and a spare one may stay empty |
 | 2026-11-06 | Layer names are exact, including the capital A and B in `patchA` and `patchB`. ART-GUIDE §4 and the Phase 5 brief had said names are lowercase | The guide contradicted its own layer table |
 | 2026-11-06 | The six rows above were written into this file, PLAN, ART-GUIDE, README and the Phase 2 and 5 briefs by Claude in the Claude app, at Daniella's request, after Phase 1 closed. The Phase 2 session commits them first (Phase 2 brief, step 0) | Daniella asked for the changes to go straight into the plan |
+| 2026-11-06 | A10's layers: 26 coat parts, including `mouth_open`, get all ten layers; `eye_near` and `eye_far` get `pivot`, `region`, `shade`, `light` and `line`; `tongue` gets `pivot` and `line`. That makes 272 layers in 29 groups. The tongue is painted fully on `line` (ART-GUIDE §4) | Daniella approved the lists and added `mouth_open`: the jaw is fur, so a patterned cat would show a bare patch when the mouth opens. No key colour suits a tongue, and `shade` and `light` don't show on `line` |
+| 2026-11-06 | The One Euro filter runs in video pixels and smooths the cursor only. Pinch, tap and pose distances use unsmoothed points (PLAN §6.1) | In simulation, smoothing every landmark lost quick taps: an 80 ms tap at about 60 cm was caught 59% of the time at 30 detections a second and never at 20, against 100% unsmoothed, and a steady hand gave no false taps. This assumes fingertip points stop 0.2 *s* apart. On normalised coordinates the same filter lagged the cursor about three times as much as in pixels |
+| 2026-11-06 | When a pinch starts, the cursor stays where it is, then moves as far as the fingertips move (PLAN §6.3) | The palm centre and the pinch point are about 100 to 190 units apart, estimated from typical hand proportions, and a bowl is 100 × 40. A pinch aimed with the open-hand cursor would miss |
+| 2026-11-06 | A thumb contact holds the pose and cursor for at most 450 ms, and that finger must open past 0.45 *s* before it can tap again (PLAN §6.4) | §6.4 set no limit, and a pointing hand often rests the thumb by the curled middle finger, which would stop the wand appearing |
+| 2026-11-06 | One thumb contact runs at a time, and the nearest of the three fingers counts. A contact that began during a pinch never counts (PLAN §6.4) | Neighbouring fingertips sit close together, and letting go of a pinch could otherwise fire a tap |
+| 2026-11-06 | Ending a pinch needs the 3 detections too (PLAN §6.4) | §6.3 and §6.4 disagreed, and one bad frame could have dropped a bowl |
+| 2026-11-06 | Whichever input starts a grab or wand owns it until it ends; until then the other input's grab, wand and `cursor:hide` events are ignored. `src/events.js` does this, so game logic still never knows the input type (PLAN §6.7) | Confirmed in the code: with a hand holding the food bowl, a touch could grab the water bowl, and the food bowl then stayed stranded until a reload. On the iPad, an arm leaving the camera's view would also have dropped a bowl being dragged by finger |
+| 2026-11-06 | 300 ms without detections counts as no hand, whatever the reason (PLAN §6.3) | With the camera stopped, no frames arrive, so the rule would never run and a held bowl would hang in the air |
+| 2026-11-06 | Hand speed is measured over the last 100 ms, as touch's is, and restarts at each pose change. A visible hand in no pose uses the palm centre and the open-hand cursor (PLAN §6.3) | A new pose moves the cursor about 190 units at once, which over the cat would read as a fast swipe and a flinch. PLAN gave a relaxed hand no cursor |
+| 2026-11-06 | `gestures.js` gains a third pure function, `advance`, which runs `classify` and `toEvents` and remembers what is held: state in, state out, with the filter's memory in that state (PLAN §6.4) | The app and the replay tests then share one path. `classify` has to know what is held, and only `toEvents` does the hit test. Daniella asked that it stays pure (rule 5) |
+| 2026-11-06 | Try again handles both iPad cases after Don't Allow: if the iPad asks again, carry on; if it fails straight away, the app says to close and reopen it to get the prompt back (PLAN §6.6) | Safari usually won't ask again until the app is closed and reopened (Daniella's change to the Phase 2 plan) |
+| 2026-11-06 | Phase 2 device script: step 1 checks the preview switched off, step 5 says about one tap a second and counts from the tap log, and step 10 gains Try again checks. Each new tap restarts the command icon with a small pop | The 1.5 s icon left no gap between taps a second apart, and two taps a second lose every other one to the 600 ms cooldown. Try again was in "Done when" with no device step, and a preview that is off is new on the iPad |
 
 ---
 
@@ -167,6 +180,16 @@ Numbers the plan left to a phase (for example object positions in Phase 1, purr 
 | 2026-11-01 | 1 | Placeholder reaction lengths | Flinch 0.5 s, sniff and turn away 1.5 s, pounce 0.4 s, idle extra 2 s | Phase 3's animations replace them with real lengths |
 | 2026-11-01 | 1 | Rolled aptitude and affinity | Rounded to 2 decimal places | As in the PLAN §4.7 example |
 | 2026-11-01 | 1 | Room colours | Wall `#3a3552`, floor `#5b4636`, shelf `#8a5a3b`, food bowl `#e07a5f`, water bowl `#5fa8d3`, jar `#cfe3ea`, treat `#b5651d`, cat `#c8742a` (the default coat), eyes `#6aa84f`, nose `#e8a0a8` | Text `#f4f1ea` on the wall is about 10:1 |
+| 2026-11-06 | 2 | Hand stroke speed | Measured over the last 100 ms, reusing touch's value | Hands and touch should feel the same |
+| 2026-11-06 | 2 | "Mostly" in the recordings table | At least 80% of frames with a hand | The brief gives no figure |
+| 2026-11-06 | 2 | No-hand check in replay | Starts 300 to 400 ms after the last frame with a hand | Matches the 400 ms in "Done when" |
+| 2026-11-06 | 2 | Command icon | 64 units across, centred at (422, 148); a new tap restarts it with a 0.2 s pop | Above the head, between the HUD and the placeholder's labels. The pop shows each tap even when icons overlap |
+| 2026-11-06 | 2 | Hand cursor | About 70 units across | Clear at every screen size |
+| 2026-11-06 | 2 | Preview dots | Radius 2 px | Phase 0's 4 px was for a 640 × 480 view |
+| 2026-11-06 | 2 | Tap log | The last 20 taps, numbered for each finger | Enough for one finger's 20-tap check |
+| 2026-11-06 | 2 | Slider ranges | A quarter to four times each starting value; 0 to 1 for the camera region; 1 to 6 for the detection count | Room to tune without silly values |
+| 2026-11-06 | 2 | Record countdown | 3 s (A11) | Time to move from the mouse into the pose |
+| 2026-11-06 | 2 | Krita document resolution | 300 ppi | Krita's default; the game ignores it |
 
 ---
 

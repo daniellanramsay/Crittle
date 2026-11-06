@@ -197,7 +197,7 @@ MyVirtualPet/
 │  ├─ config.js              every tunable number, copied from this plan; starts in Phase 0
 │  ├─ clock.js               game time (developer controls can pause, speed or move it) and wall time
 │  ├─ storage.js             the only module that reads or writes the save
-│  ├─ events.js              the event bus and the fixed event vocabulary
+│  ├─ events.js              the event bus, the fixed event vocabulary, who owns a grab or wand
 │  ├─ sim/needs.js           meters, decay, Live/Relaxed, catch-up, moods (pure)
 │  ├─ sim/behaviour.js       the cat's state machine (pure)
 │  ├─ sim/training.js        tricks, mastery, learning speed (pure)
@@ -430,7 +430,7 @@ One hand is tracked at a time, and five hand states drive every interaction. Eac
 2. **Detector.** `HandLandmarker` with `runningMode: 'VIDEO'`, `numHands: 1`, and `minHandDetectionConfidence`, `minHandPresenceConfidence` and `minTrackingConfidence` at their 0.5 defaults. `baseOptions.delegate: 'GPU'` first; if creation fails, create again with `'CPU'`, and if the first detection with GPU fails, switch to `'CPU'` once. The wasm files load through `FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm')`.
 3. **Run only on new frames.** Call `detectForVideo(video, timestamp)` only when `video.currentTime` has changed. The timestamp is `performance.now()` and must be strictly greater than the previous one.
 4. **Mirror.** Feed the unmirrored video to the detector, then mirror the output (x becomes 1 − x), so moving the hand right moves the cursor right. The on-screen preview is mirrored with CSS to match.
-5. **Smooth.** Pass each landmark used through a One Euro filter (start with minCutoff 1.0, beta 0.007, dCutoff 1.0).
+5. **Smooth.** In video pixels, pass each landmark through a One Euro filter (start with minCutoff 1.0, beta 0.007, dCutoff 1.0). The smoothed points drive the cursor only. Pinch, tap and pose distances use the unsmoothed points, because smoothing loses quick taps, and their thresholds and hold times already handle jitter (`DECISIONS.md` §3).
 6. **Map to the scene.** The central part of the camera frame (x from 0.15 to 0.85, y from 0.10 to 0.80) maps to the whole scene, clamped at the edges, so the hand never needs to reach the edge of the frame.
 7. **Scale.** *s* is the distance from the wrist (landmark 0) to the middle-finger knuckle (landmark 9). Every distance threshold below is a multiple of *s*, so gestures work near to or far from the camera. Distances are measured in video pixels (x × videoWidth, y × videoHeight), not raw normalised units, because those are stretched differently in x and y.
 
@@ -453,20 +453,22 @@ A finger counts as extended when the wrist-to-tip distance is more than 1.15 tim
 | Gesture | Rule | Cursor point | Effect |
 | --- | --- | --- | --- |
 | Open palm | Index, middle, ring and pinky extended; no pinch | Palm centre: the average of landmarks 0, 5, 9, 13, 17 | Over the cat and moving at 80 units/s or faster sends `pet:stroke` carrying its speed. From 80 to 1200 units/s the cat is petted; faster, it flinches, with no penalty. |
-| Pinch | Thumb tip to index tip below 0.30 *s* for 120 ms starts it; above 0.45 *s* ends it | Midpoint of landmarks 4 and 8 | Grabs the item under the cursor (`grab:start`, `grab:move`, `grab:end`). Released near the mouth, the cat eats, drinks or takes the treat (§5.5); anywhere else, the item floats back. |
+| Pinch | Thumb tip to index tip below 0.30 *s* for 120 ms starts it; above 0.45 *s* ends it | Follows the midpoint of landmarks 4 and 8: when a pinch starts the cursor stays where it is, then moves as far as that midpoint moves, so a pinch lands where it was aimed | Grabs the item under the cursor (`grab:start`, `grab:move`, `grab:end`). Released near the mouth, the cat eats, drinks or takes the treat (§5.5); anywhere else, the item floats back. |
 | Point | Index extended; middle, ring and pinky curled; held 150 ms | Index tip (landmark 8) | A feather wand appears at the fingertip (`wand:move`); `wand:end` fires when the pose ends. |
 | Thumb tap | Thumb tip to the middle (12), ring (16) or pinky (20) tip drops below 0.30 *s*, then rises above 0.45 *s*, with contact lasting 60 to 450 ms. The index tip stays more than 0.45 *s* from the thumb throughout. | Unchanged | Middle sends `trick:sitpretty`, ring sends `trick:highfive`, pinky sends `trick:spin`. Then a 600 ms cooldown. |
-| No hand | Nothing detected for 300 ms | None | `cursor:hide`; a held item floats back; the wand disappears. |
+| No hand | Nothing detected for 300 ms, whatever the reason, including no frames arriving because the camera stopped | None | `cursor:hide`; a held item floats back; the wand disappears. |
+
+A visible hand in no pose uses the palm centre and the open-hand cursor. Hand speed is measured over the last 100 ms, as touch's is (§6.7), and restarts at each pose change, because a new pose moves the cursor at once and that must not read as a fast swipe.
 
 ### 6.4 Conflict rules
 
 - Two detectors run side by side. The **pose detector** decides between open palm, pinch, point and none. The **tap detector** watches thumb-to-fingertip contacts.
 - Pose priority: pinch, then point, then open palm.
-- A new pose must be seen in 3 consecutive detections (about 100 ms) before it replaces the current one. Point also needs its 150 ms hold and pinch its 120 ms.
-- While a thumb-to-fingertip contact is in progress, the pose stays as it was and the cursor holds still, so a tap never disturbs petting or the wand.
-- No tap can start while a pinch is active or an item is held.
+- A new pose must be seen in 3 consecutive detections (about 100 ms) before it replaces the current one. Point also needs its 150 ms hold and pinch its 120 ms. Ending a pinch needs the 3 detections too, so one bad frame can't drop a bowl.
+- While a thumb-to-fingertip contact is in progress, the pose stays as it was and the cursor holds still, so a tap never disturbs petting or the wand. The hold lasts at most 450 ms, the longest a tap can be, and that finger must open past 0.45 *s* before it can tap again, so a thumb resting by a curled finger can't freeze the hand.
+- No tap can start while a pinch is active or an item is held. One contact runs at a time, the nearest finger counts, and a contact that began during a pinch never counts.
 - Pinch and taps cannot be confused: a pinch needs the index tip near the thumb, and a tap needs it far away.
-- `gestures.js` exports two pure functions: one turns a frame of landmarks plus the previous state into the new gesture state; the other turns a state change into vocabulary events, using a hit-test function that `scene.js` passes in.
+- `gestures.js` exports two pure functions: one turns a frame of landmarks plus the previous state into the new gesture state; the other turns a state change into vocabulary events, using a hit-test function that `scene.js` passes in. A third pure function, `advance`, runs both and remembers what is held (state in, state out), so the app and the replay tests share one path.
 
 ### 6.5 Cursor and camera preview
 
@@ -479,6 +481,7 @@ A finger counts as extended when the wrist-to-tip distance is more than 1.15 tim
 - **First start from a tap.** After each launch, the camera starts only when Daniella taps "Turn on camera". On iPad, Home Screen web apps currently ask for camera permission again on every launch (WebKit bug 215884, comments 28 to 32), and the tap makes that prompt expected rather than surprising.
 - **Stop when not needed.** Stop all camera tracks when the page is hidden, when the mini view opens, or when the camera switch is off. If the camera was running, restart it on return; the iPad may ask permission again.
 - **Recover from failure.** If the camera fails to start, or its stream ends within 3 s, show "Camera didn't start" with a Try again button. If the stream ends unexpectedly later, show the failed state with Try again too. Intermittent start failures in Home Screen apps are a known WebKit issue (WebKit bug 282327). Touch and mouse keep working throughout.
+- **After Don't Allow on the iPad.** Safari usually won't ask again until the app is closed and reopened, so Try again handles both cases: if the iPad asks, carry on; if it fails straight away, the app says to close and reopen it to get the prompt back.
 
 ### 6.7 Touch and mouse (A1)
 
@@ -489,7 +492,7 @@ A finger counts as extended when the wrist-to-tip distance is more than 1.15 tim
 | Play | Press and hold on empty floor for 300 ms; the wand then follows until release |
 | Tricks (Phase 4) | Sit pretty, High-five and Spin buttons, or keys 1, 2 and 3 |
 
-Both input types work at the same time; whichever moved last owns the cursor. Input uses Pointer Events, and the canvas has `touch-action: none` so the iPad does not scroll or zoom while playing.
+Both input types work at the same time; whichever moved last owns the cursor. Whichever input starts a grab or wand owns it until it ends; until then the other input's grab, wand and `cursor:hide` events are ignored (`src/events.js`). So a touch can't strand a bowl held by hand, and an arm leaving the camera's view can't drop a bowl being dragged by finger. Game logic still never knows the input type. Input uses Pointer Events, and the canvas has `touch-action: none` so the iPad does not scroll or zoom while playing.
 
 Touch and mouse follow one pointer at a time. "Empty floor" means anywhere that isn't the cat, a bowl or the jar, including the wall; moving more than 10 units during the 300 ms hold makes it a drag instead. Stroke speed is measured over the last 100 ms of movement, in the browser's own event times, so Pause and 60× never change how touch feels.
 
@@ -497,7 +500,7 @@ Touch and mouse follow one pointer at a time. "Empty floor" means anywhere that 
 
 - The developer panel (A4) shows *s*, each thumb-to-fingertip distance in units of *s*, the current pose, taps as they fire, detection time in ms, and frames per second for detection and drawing.
 - Every threshold in §6 can be adjusted live from the panel, and a Copy JSON button copies the current values for `config.js`.
-- **Recorder.** Record 10 s of raw landmarks (unsmoothed, unmirrored, normalised, with timestamps). The panel saves it as a JSON file, never an image. Recordings go into `tests/fixtures/` so tests can replay real hand movements. By default they stay on the laptop, out of the public repository (D9); replay tests skip with a visible message when a recording is missing.
+- **Recorder.** Record 10 s of raw landmarks (unsmoothed, unmirrored, normalised, with timestamps). You pick which recording you are making, so the file downloads with its exact name, and a 3 s countdown runs first (A11). The panel saves it as a JSON file, never an image. Recordings go into `tests/fixtures/` so tests can replay real hand movements. By default they stay on the laptop, out of the public repository (D9); replay tests skip with a visible message when a recording is missing.
 
 ```json
 {

@@ -70,7 +70,7 @@ Give each group only the layers it needs. Names must match exactly, including th
 | `patchA`, `patchB` | Two sets of patches, white on transparent | Calico and tortoiseshell patches, in their colours |
 | `shade` | Greyscale shadows on transparent (darker means more shadow) | Multiplied over the colours |
 | `light` | Soft white highlights on transparent | Screened over the colours |
-| `line` | Line art and anything never recoloured: pupils, inside of the mouth, claws | Drawn on top, unchanged |
+| `line` | Line art and anything never recoloured: pupils, inside of the mouth, the tongue, claws | Drawn on top, unchanged |
 
 For example, an eye needs `pivot`, `region` and `line`; the body might use every layer.
 
