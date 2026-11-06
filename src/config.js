@@ -52,7 +52,23 @@ export const config = {
     averageOver: 60,
   },
 
-  // Phase 0 test page: the readouts refresh twice a second (Phase 0 brief, step 13).
+  // Hand gestures (PLAN §6): the starting values, tuned on Daniella's hands in
+  // Phase 2 and changed live by the sliders in the developer panel's Hands tab.
+  // Distances are multiples of the hand scale s. The filter's values suit video
+  // pixels, and it smooths the cursor only (DECISIONS §3).
+  gestures: {
+    filter: { minCutoff: 1.0, beta: 0.007, dCutoff: 1.0 },
+    region: { left: 0.15, right: 0.85, top: 0.10, bottom: 0.80 }, // of the camera frame
+    extendedRatio: 1.15,
+    pinch: { start: 0.30, end: 0.45, holdMs: 120 },
+    point: { holdMs: 150 },
+    confirmDetections: 3, // a new pose must be seen this many times in a row
+    tap: { start: 0.30, end: 0.45, indexFar: 0.45, minMs: 60, maxMs: 450, cooldownMs: 600 },
+    noHandMs: 300,
+    hintAfterMs: 2000, // "Show your hand to the camera"
+  },
+
+  // The developer panel's readouts refresh twice a second (Phase 0 brief, step 13).
   readoutsEveryMs: 500,
 
   // The on-screen error log (A6) keeps this many entries.
