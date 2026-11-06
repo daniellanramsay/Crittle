@@ -12,6 +12,10 @@ One Krita document holds every part of the cat. Each part is drawn once, in its 
 
 Areas that change colour (fur, white areas, eyes, nose) are painted in flat **key colours**. The game repaints them with the player's choices. Shading, highlights and line art sit on their own layers and are never recoloured.
 
+**The look (D1):** a soft illustrated style, with clean line art, flat colours and soft shading. Paint colour, pattern and shading on their own layers (§4), never together, so every coat stays customisable.
+
+**The setting (D10):** outdoors, painted in a Ghibli-inspired style. The background isn't part of this file; the Phase 5 plan sets its size and format.
+
 ## 2. Canvas
 
 - 2048 × 2048 pixels, RGB/Alpha, 8-bit, sRGB, transparent background.
@@ -54,7 +58,7 @@ That makes 29 groups: 20 base parts and 9 variants. Whiskers are drawn by code, 
 
 ## 4. Layers inside each group
 
-Give each group only the layers it needs; names must match exactly (lowercase).
+Give each group only the layers it needs. Names must match exactly, including the capital A and B in `patchA` and `patchB`. An empty layer does no harm: the build skips it.
 
 | Layer | What to paint | How the game uses it |
 | --- | --- | --- |
@@ -93,6 +97,8 @@ For example, an eye needs `pivot`, `region` and `line`; the body might use every
 
 ## 5. Saving and handing over
 
+**Start the file with the setup script** (A10, written at the start of Phase 2). Turn on Scripter once: Settings → Configure Krita → Python Plugin Manager, tick Scripter, then restart Krita. Then open Tools → Scripts → Scripter, open `tools/krita-setup.py` with File → Open, and click the run arrow. A new document appears with every group and layer named; save it as `art/source/cat.kra`. If an error appears instead, copy it to Claude Code.
+
 1. Work in `art/source/cat.kra`.
 2. Export a copy as Photoshop format: File → Save As (or Export) → `.psd` → `art/source/cat.psd`. Keep the groups and layers; don't flatten.
 3. **Start with a one-part test.** Before drawing everything, make just `ear_near`, with `pivot`, `region`, `shade`, `light` and `line`. Export it, and Phase 5 opens by proving the whole pipeline with it. If Krita's PSD keeps the groups and names, carry on. If not, Phase 5 switches to Krita's built-in Export Layers script, which writes one PNG per layer, and this guide gets updated.
@@ -100,6 +106,7 @@ For example, an eye needs `pivot`, `region` and `line`; the body might use every
 
 ## 6. Checklist before Phase 5
 
+- [ ] Started from `tools/krita-setup.py`, or every group and layer named exactly by hand
 - [ ] 29 groups, named exactly (lowercase, no spaces, `@` for variants)
 - [ ] Every group has a `pivot` dot at its joint
 - [ ] Key colours exact and fully opaque, with hard edges between them

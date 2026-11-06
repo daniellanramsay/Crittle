@@ -57,15 +57,16 @@ The current status of every decision is in `DECISIONS.md` §1. These are the def
 
 | ID | Decision | Default | Why it matters |
 | --- | --- | --- | --- |
-| D1 | Art style | Illustrated "cut-out" cat drawn in Krita. Each body part is drawn once and animated by code. | Far less drawing than frame-by-frame, and soft gradients work natively. The alternative is pixel art in Aseprite (§8.10). |
+| D1 | Art style | Illustrated "cut-out" cat drawn in Krita. Each body part is drawn once and animated by code. The look (6 Nov 2026): a soft illustrated style with clean line art, flat colours and soft shading. | Far less drawing than frame-by-frame, and soft gradients work natively. The alternative is pixel art in Aseprite (§8.10). |
 | D2 | When the art arrives | Phase 5. Phases 1 to 4 use a code-drawn placeholder cat built from the same parts. | Building never waits on art, and the real art drops in without code changes. |
 | D3 | Hosting the HTTPS link | GitHub Pages, with git | The iPad allows the camera only on HTTPS pages, and git lets any phase be undone. Free GitHub Pages needs a public repository (§12). Fallback without git: Netlify Drop. |
 | D4 | Default needs mode | Live: needs keep dropping slowly while the app is closed. Relaxed is a settings switch. | Changing needs are the norm; switching them off is the option. |
 | D5 | What happens at 0 | Only sadness. The cat never gets ill, runs away or dies. | Keeps it "just for fun". |
 | D6 | Breeds in v1 | Domestic Shorthair, Scottish Fold, Siamese | All short-haired; they differ only in ears and tail, so each breed is a few extra parts. Long-haired breeds come later. |
 | D7 | The mini view counts as | Away: needs use the slow 1 to 6 hour rates | The mini view is passive. With in-app rates the cat would turn sad within an hour while Daniella works. |
-| D8 | App name | Not chosen; needed by Phase 6 | Used for the install name, the icon label and the window title. |
+| D8 | App name | Crittle, with the short name Crittle (chosen 6 Nov 2026); Phase 6 applies it | Used for the install name, the icon label and the window title. |
 | D9 | Hand recordings (Phase 2 test files) | Kept on the laptop only (git-ignored) | They describe the shape and movement of Daniella's hand, and the repository is public. Replay tests skip, with a visible note, where the files are missing. |
+| D10 | Setting (added 6 Nov 2026) | Outdoors, painted in a Ghibli-inspired style; the bowls and treat jar sit on an outdoor ledge where the shelf is | Only the art changes, in Phase 5: the layout stays, and Phase 1's indoor room is the placeholder until then. |
 | Q1 | Access to a Mac? | — | Affects only later phase L4 (native iPad app). |
 
 **Flagged additions.** These were not in the original request. Each is included for the reason given and can be struck in `DECISIONS.md`.
@@ -188,6 +189,7 @@ MyVirtualPet/
 │  └─ build/                 atlas-0.png …, rig.json — made by tools/build-art.mjs
 ├─ tools/
 │  ├─ build-art.mjs          Krita export → atlas images + rig.json (Phase 5)
+│  ├─ krita-setup.py         creates the empty art document in Krita (A10, Phase 2)
 │  └─ make-placeholder-icons.mjs   optional placeholder icons (Phase 0)
 ├─ src/
 │  ├─ main.js                boot, game loop, wiring
@@ -636,10 +638,11 @@ The cat is a set of separate parts drawn once. Code moves, rotates and squashes 
 
 The full contract, with drawing guidance, is in `docs/ART-GUIDE.md`. In short:
 
-- One Krita document, 2048 × 2048 pixels, saved as `art/source/cat.kra` and exported as `art/source/cat.psd`.
+- One Krita document, 2048 × 2048 pixels, saved as `art/source/cat.kra` and exported as `art/source/cat.psd`. `tools/krita-setup.py` (A10) creates it with every group and layer already named.
 - Every part is drawn in its rest position on that canvas (sitting parts sitting, lying parts lying), so parts line up exactly.
-- Each part is a group named exactly as in §8.4, containing only the layers it needs: `pivot`, `region`, `points`, `stripes`, `spots`, `patchA`, `patchB`, `shade`, `light`, `line`.
+- Each part is a group named exactly as in §8.4, containing only the layers it needs: `pivot`, `region`, `points`, `stripes`, `spots`, `patchA`, `patchB`, `shade`, `light`, `line`. Layer names are exact, including the capitals in `patchA` and `patchB`. An empty layer is allowed; the build skips it.
 - The `region` layer uses exact, fully opaque key colours with hard edges between areas: fur `#FF0000`, white areas `#00FF00`, iris `#0000FF`, nose and paw pads `#FF00FF`. Only the outer outline of a part may be soft.
+- The look is a soft illustrated style (D1). The background is separate: a painted outdoor scene (D10), whose size and format Phase 5 sets.
 - `art/source/` is git-ignored because the repository is public; Daniella backs it up herself.
 
 ### 8.6 Data flow and file formats
@@ -726,6 +729,7 @@ The pixel maths works on plain `{ width, height, data }` objects, so it can be t
 ### 8.8 Getting art into the game
 
 - `tools/build-art.mjs` reads `art/source/cat.psd`, finds each group's pivot dot, trims empty space to the union of the group's layers, and halves the resolution. The `region` layer is halved by majority vote in each 2 × 2 block, never by averaging, so key colours stay exact; the other layers are averaged.
+- Empty layers are skipped, not reported, so a spare layer from `tools/krita-setup.py` never breaks the build.
 - It packs every layer into one or more 2048 × 2048 atlas images in `art/build/` and writes `art/build/rig.json`.
 - Candidate libraries are `ag-psd` to read the PSD and `pngjs` to write images, as exact-version devDependencies. Phase 5 starts by proving the whole route with a single test part.
 - If Krita's PSD export does not keep the groups and layer names intact, the fallback is Krita's built-in Export Layers script, which writes each layer as a PNG file; the build tool then reads folders instead. The choice is made and recorded in Phase 5.
@@ -804,10 +808,10 @@ Seven phases, each one Claude Code session started in plan mode. A phase is fini
 | --- | --- | --- | --- |
 | 0 | Prove the risky parts | Installable shell, camera with landmarks, vendored MediaPipe, git and GitHub Pages, error log | Hand tracking works inside the installed app on both devices |
 | 1 | The cat lives, by touch and mouse | Needs, energy, sleep, behaviour, saving, Live/Relaxed, touch and mouse, developer panel, simple placeholder | Every worked example in §5.8 matches; the save survives restarts |
-| 2 | Hands | Camera lifecycle, smoothing, gestures, hand cursor, preview, recorder | 18 of 20 taps per finger; no accidental taps in 2 minutes |
+| 2 | Hands | Camera lifecycle, smoothing, gestures, hand cursor, preview, recorder, `krita-setup.py` (A10) | 18 of 20 taps per finger; no accidental taps in 2 minutes |
 | 3 | The rig and animations | `rig.js`, rig placeholder, `poses.json`, every animation, pose tuner | 60 fps on the laptop and at least 30 fps on the iPad with tracking on |
 | 4 | Tricks | `training.js`, rewards, trick panel and buttons | Learning numbers match §7.3 |
-| 5 | Looks and your art | Creator, recolouring, breeds, `build-art.mjs` | All 21 breed and pattern combinations correct with Daniella's art |
+| 5 | Looks and your art | Creator, recolouring, breeds, `build-art.mjs`, the painted outdoor background (D10) | All 21 breed and pattern combinations correct with Daniella's art |
 | 6 | App shell and polish | Name, icons, offline release mode, mini view, floating window, tutorial, backup, icon experiment, accessibility | Fresh installs work offline; a full day of use without errors |
 
 **How every phase runs:** start a fresh Claude Code session in plan mode with `/start-phase N`; review and approve the plan; build and run `npm test`; test on the laptop; `/deploy` and test on the iPad; fix and repeat; close with `/finish-phase N`, which ticks the checks Daniella confirms, logs the phase, commits, tags `phase-N` and pushes.

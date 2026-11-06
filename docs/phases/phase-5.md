@@ -11,7 +11,7 @@ The creator and recolouring work for every breed and pattern. Then Daniella's ar
 
 ## Read before planning
 
-- `DECISIONS.md`: D1, D2, D6, §4
+- `DECISIONS.md`: D1, D2, D6, D10, §4, and the §3 rows dated 6 Nov 2026
 - `docs/PLAN.md`: §4.7, §8 (all)
 - `docs/ART-GUIDE.md` (all)
 
@@ -46,6 +46,7 @@ The creator and recolouring work for every breed and pattern. Then Daniella's ar
 7. **`tools/build-art.mjs`.** Prove the route with the one-part test **first**:
    - Read the PSD. `ag-psd` is the candidate, with `useImageData: true` so Node needs no canvas.
    - Find groups and layers by their exact names, and the centre of the pivot dot.
+   - Skip empty layers without reporting them: `tools/krita-setup.py` (A10) creates each part's layers up front.
    - Trim to the union of the group's layers, then halve: majority vote per 2 × 2 block for `region`, averaging for the other layers.
    - Pack the atlas, and write PNGs (`pngjs` is the candidate), plus `art/build/rig.json`.
    - Print a validation report: missing layers, unknown names, non-exact key colours (with counts), missing pivots.
@@ -53,6 +54,7 @@ The creator and recolouring work for every breed and pattern. Then Daniella's ar
 8. **Decide the route.** If the PSD keeps groups and names intact, continue. If not, switch to Krita's Export Layers fallback (a folder of PNGs per group), update `docs/ART-GUIDE.md` §5, and record the decision in `DECISIONS.md` §3.
 9. **Load `art/build/rig.json`** when present, and fall back to the placeholder when it is missing, so the game never breaks.
 10. **The full art:** run the build, go through the validation report with Daniella, fix the art or the tool, and check every animation with the real parts. Pose adjustments go in `poses.json` through the pose tuner.
+11. **The outdoor background (D10):** Daniella's painted background replaces the placeholder room drawn by `scene.js`, which stays as the fallback when the file is missing. Propose its size and format in the plan (it must also fill the margins around the 1000 × 700 scene on wide and tall screens), and whether the bowls, treat jar, treats and wand get painted art to match.
 
 ## Tests (`npm test`)
 
@@ -66,6 +68,7 @@ The creator and recolouring work for every breed and pattern. Then Daniella's ar
 - **`tests/build-art.test.js`,** using a small synthetic PSD or layer set written by the test itself:
   - Pivot found
   - Union trim
+  - Empty layers are skipped
   - Majority-vote halving keeps key colours exact
   - The atlas rectangles in `rig.json` match the images
 
@@ -78,6 +81,7 @@ Both devices.
 3. One-part test: Claude Code shows the real `ear_near` in the game, sitting correctly at its pivot.
 4. With the full art: every animation plays with no gaps or misaligned parts; all 21 combinations recolour correctly in three colour sets; odd eyes and the three nose colours show correctly.
 5. The recolour time on the iPad is under 300 ms (developer panel → Looks).
+6. With the background: it fills the window at every size and in both orientations, with the bowls and jar on the outdoor ledge in their usual positions.
 
 ## Done when
 
@@ -85,6 +89,7 @@ Both devices.
 - [ ] The one-part test export round-trips: pivot found, alignment exact, colours correct.
 - [ ] With Daniella's full art, no animation shows gaps or misaligned parts, and all 21 combinations recolour correctly with three different colour sets.
 - [ ] Recolouring a cat takes under 300 ms on the iPad.
+- [ ] Daniella's outdoor background (D10) shows on both devices and fills the window at every size, with the placeholder room as the fallback.
 - [ ] The creator shows on first launch, the adopted cat matches its preview, and the learning speed is rolled, on both devices.
 - [ ] Art tool libraries and their versions are recorded in `DECISIONS.md` §4.
 
@@ -96,7 +101,7 @@ New breeds, re-styling after adoption, the app's icons, the mini view.
 
 - **Canvas pixel reads** in browsers can alter colour values at partly transparent pixels. Match key colours on the RGB of pixels with alpha above zero, treat alpha separately, and test with soft outer outlines.
 - **Halving by averaging** blends key colours at area borders into colours that match nothing. Always use the majority vote for `region`.
-- **Layer and group names are exact and lowercase.** Report unknown names; never guess.
+- **Layer and group names are exact.** Group names are lowercase, and so are layer names except `patchA` and `patchB`. Report unknown names; never guess.
 - **Colour space:** Krita should export sRGB. If colours look shifted, check the PSD's colour profile.
 - **Never commit `art/source/`;** check `git status` before every commit in this phase.
 - **A lying Scottish Fold:** PLAN §8.4 has `head@fold` but no `sleep_head@fold`, so a lying Fold uses the standard `sleep_head`, with its folded ears placed on it. If the difference shows, propose drawing `sleep_head@fold`; that is a plan change for `DECISIONS.md` §3.

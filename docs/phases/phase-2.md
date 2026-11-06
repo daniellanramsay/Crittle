@@ -11,7 +11,8 @@ Everything from Phase 1 also works by hand: open-palm petting, pinching to grab 
 
 ## Read before planning
 
-- `DECISIONS.md`: §3 (the Phase 0 worker decision), §4, §5
+- `DECISIONS.md`: A10 in §2; §3 (the Phase 0 worker decision, and the rows dated 6 Nov 2026); §4; §5
+- `docs/ART-GUIDE.md`: §2 to §5, for A10
 - `docs/PLAN.md`: §4.5, §5.5, §5.6, §6 (all), §7.2 step 1 (the command icon)
 - `docs/phases/phase-0.md`: the pitfalls
 
@@ -22,9 +23,13 @@ Everything from Phase 1 also works by hand: open-palm petting, pinching to grab 
 - [ ] Good, even light and a plain background behind her hand
 - [ ] 30 to 40 minutes for recordings and tuning
 - [ ] A clean, unobstructed laptop webcam
+- [ ] Scripter turned on in Krita (ART-GUIDE §5), for the A10 check
 
 ## Build, in this order
 
+0. **Before the hand work:**
+   - Show Daniella `git status`, then commit the planning changes of 6 Nov 2026 on their own (`DECISIONS.md`, `README.md`, `docs/PLAN.md`, `docs/ART-GUIDE.md`, and the Phase 2 and 5 briefs), with the message "plan: Crittle, art look and setting, Krita setup script".
+   - **`tools/krita-setup.py`** (A10): a Krita Python script that creates a new 2048 × 2048 document (RGB/Alpha, 8-bit, sRGB, transparent) with the 29 groups from ART-GUIDE §3, each holding that part's layers from §4, named exactly. It never opens or changes an existing file. Propose each part's layer list in the plan. It can't run under `npm test`; Daniella runs it in Krita (device step 0).
 1. **`src/input/handmath.js`** (pure):
    - A One Euro filter for each landmark and axis, with timestamps in seconds
    - Mirroring, and conversion to video pixels
@@ -84,6 +89,7 @@ If a recording doesn't match its expectation because of the performance itself, 
 
 Run on the laptop at localhost, then in the installed laptop app and the installed iPad app after `/deploy`.
 
+0. **Krita (A10), laptop only:** in Krita's Scripter, open and run `tools/krita-setup.py` (ART-GUIDE §5). A new document appears with the 29 groups and their layers, named as in ART-GUIDE §3 and §4. Save it as `art/source/cat.kra`.
 1. Tap **Turn on camera**. The preview shows dots, and the cursor follows your palm. Moving right moves the cursor right.
 2. **Petting:** palm over the cat, moving gently. The cat is petted and affection rises. A fast swipe makes it flinch.
 3. **Feeding:** pinch over the food bowl and it lifts. Move it to the mouth and release: the cat eats. Do the same with the water bowl and a treat. Release one elsewhere: it floats back.
@@ -106,6 +112,7 @@ Run on the laptop at localhost, then in the installed laptop app and the install
 - [ ] Losing the hand starts a held item floating back within 400 ms, and it is on its shelf within 1 s.
 - [ ] The camera turns off when hidden, comes back on return, and Try again works, on both devices.
 - [ ] Final thresholds are in `config.js` and recorded in `DECISIONS.md` §5.
+- [ ] `tools/krita-setup.py` creates the art document in Krita with every group and layer named exactly (Daniella confirms).
 
 ## Not in this phase
 

@@ -14,15 +14,16 @@ Defaults are as planned on 31 October 2026. Status changes to "Confirmed (date)"
 
 | ID | Decision | Default | Status | Needed by | Notes |
 | --- | --- | --- | --- | --- | --- |
-| D1 | Art style | Illustrated cut-out cat drawn in Krita; each part drawn once and animated by code | Confirmed (31 Oct 2026) | Phase 3 | Alternative: pixel art in Aseprite (PLAN §8.10); changes Phases 3 and 5 only |
+| D1 | Art style | Illustrated cut-out cat drawn in Krita; each part drawn once and animated by code | Confirmed (31 Oct 2026); look set 6 Nov 2026 | Phase 3 | The look: a soft illustrated style, with clean line art, flat colours and soft shading, from Daniella's reference pictures. Colour, pattern and shading stay on separate layers, so every coat is still customisable (ART-GUIDE §4). Alternative: pixel art in Aseprite (PLAN §8.10); changes Phases 3 and 5 only |
 | D2 | When the art arrives | Phase 5; a code-drawn placeholder cat built from the same parts until then | Confirmed (31 Oct 2026) | Phase 1 | |
 | D3 | Hosting | GitHub Pages with git, public repository | Confirmed (31 Oct 2026) | Phase 0 | Free GitHub Pages works only with public repositories. Fallback without git: Netlify Drop |
 | D4 | Default needs mode | Live (needs drop slowly while away); Relaxed is a switch in settings | Confirmed (31 Oct 2026) | Phase 1 | |
 | D5 | What happens at 0 | Only sadness; never ill, never runs away, never dies | Confirmed (31 Oct 2026) | Phase 1 | |
 | D6 | Breeds in v1 | Domestic Shorthair, Scottish Fold, Siamese | Confirmed (31 Oct 2026) | Phase 5 | Long-haired breeds are later (L5) |
 | D7 | The mini view counts as | Away (slow 1 to 6 hour rates) | Confirmed (31 Oct 2026) | Phase 1 | |
-| D8 | App name | Not chosen | Open | Phase 6 | Used for the install name, icon label and window title; a good name for the GitHub repository too (WORKFLOW §13) |
+| D8 | App name | Crittle; the short name is Crittle too | Confirmed (6 Nov 2026) | Phase 6 | Used for the install name, icon label and window title, which Phase 6 sets. The GitHub repository is already called Crittle (§3) |
 | D9 | Hand recordings (Phase 2 test files) | Kept on the laptop only (git-ignored) | Confirmed (31 Oct 2026) | Phase 2 | They describe the shape and movement of your hand, and the repository is public. Replay tests skip, with a visible note, where the files are missing |
+| D10 | Setting | Outdoors, painted in a Ghibli-inspired style. The bowls and treat jar sit on an outdoor ledge, such as a stone wall or garden bench, where the shelf is now | Confirmed (6 Nov 2026) | Phase 5 | Only the art changes: the layout positions (§6) stay, and Phase 1's indoor room is the placeholder until Phase 5. Daniella paints the background. The Phase 5 plan proposes its size and format, and whether the bowls, jar, treats and wand get painted art to match |
 | Q1 | Access to a Mac? | — | Open | Later only | Affects only later phase L4 (native iPad app) |
 
 ---
@@ -42,6 +43,7 @@ Not in the original request. Each is included unless struck.
 | A7 | `tests/clock.test.js`: speed changes and Pause never move game time back, and 60× runs 60 times faster | 1 | Confirmed (1 Nov 2026) | The 60× device checks depend on the clock, and the Phase 1 brief had no clock test |
 | A8 | A Pause speed in the developer panel's Time tab | 1 | Confirmed (1 Nov 2026) | In-app decay keeps running while you read and click; paused, the developer checks give exact values however long they take |
 | A9 | The Time tab's "Done" line lists all five meters | 1 | Confirmed (6 Nov 2026) | The open panel can cover the meters on a narrow screen, and the checks read them with it open |
+| A10 | `tools/krita-setup.py`: a Krita Python script, run in Scripter, that creates a new 2048 × 2048 art document (RGB/Alpha, 8-bit, sRGB, transparent) with the 29 groups from ART-GUIDE §3, each holding that part's layers from §4, named exactly. It only ever creates a new document and never opens or changes an existing file | 2, before the hand work | Confirmed (6 Nov 2026) | 29 groups and well over 100 exactly named layers are slow to set up by hand, and a typo would only show when the Phase 5 build reads the file. Daniella wants to draw while Phases 2 to 4 are built |
 
 Further additions approved during the build get the next number (A7, A8, …) and a row here.
 
@@ -114,6 +116,13 @@ Changes made after the plan doc, newest last. Each is already written into `docs
 | 2026-11-01 | Developer panel details: Away for also offers 2 h; Reset meters also wakes the cat, which is the PLAN §5.8 starting point; the Time tab's "Done" line lists all five meters, because the open panel can cover them on a narrow screen | Laptop step 3 needed a 2 h button; the other two came up while testing in the browser pane |
 | 2026-11-01 | Phase 1 test scripts revised. Steps 1 to 5, 11 and 13 start with Pause. Steps 7, 8 and 11 set the meter low first. Step 14 strokes the cat before watching. Step 15 runs with the cat asleep, in Live and in Relaxed. The iPad repeats laptop steps 1 to 5 before 6 to 10. The floating-point test adds two cases that fail without the 1e-9 guard | In-app decay raced the checks, the 100 cap hid gains, three "Done when" items weren't covered, and the brief's own floating-point case passes even without the guard |
 | 2026-11-06 | Each Time button names its group ("Away 10 min", "In app 10 min"), and a meter box applies its number as soon as typing ends: Enter, Done on the iPad keyboard, a tap elsewhere, or Set. Laptop steps 1 to 5 are done in one sitting | Two buttons both read "10 min". The boxes lost what was typed: the panel refreshes every frame and put the old number back once a box lost focus, so only Enter worked. Closing the app ends Pause, and real time away then adds to the buttons |
+| 2026-11-06 | D8 decided: the app is called Crittle, and the short name is Crittle too. Phase 6 applies it | Daniella's choice |
+| 2026-11-06 | D1's look set: a soft illustrated style with clean line art, flat colours and soft shading, still a cut-out cat drawn in Krita | Daniella's choice, from her reference pictures. A realistic 3D cat was considered, but realistic fur can't be drawn live in a browser on the iPad while hand tracking runs, and it would clash with a painted setting |
+| 2026-11-06 | D10 added: the setting is outdoors, painted in a Ghibli-inspired style, with the same layout. Phase 5 adds the painted background (Phase 5 brief, step 11) | Daniella's choice |
+| 2026-11-06 | A10 added: `tools/krita-setup.py` creates the art document. It is built at the start of the Phase 2 session (Phase 2 brief, step 0) | Daniella's request |
+| 2026-11-06 | The Phase 5 build skips empty layers instead of reporting them (PLAN §8.8, ART-GUIDE §4, Phase 5 brief) | The setup script creates each part's layers up front, and a spare one may stay empty |
+| 2026-11-06 | Layer names are exact, including the capital A and B in `patchA` and `patchB`. ART-GUIDE §4 and the Phase 5 brief had said names are lowercase | The guide contradicted its own layer table |
+| 2026-11-06 | The six rows above were written into this file, PLAN, ART-GUIDE, README and the Phase 2 and 5 briefs by Claude in the Claude app, at Daniella's request, after Phase 1 closed. The Phase 2 session commits them first (Phase 2 brief, step 0) | Daniella asked for the changes to go straight into the plan |
 
 ---
 

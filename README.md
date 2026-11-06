@@ -9,7 +9,7 @@ A hand-tracked virtual cat for a Windows laptop and an iPad. You pet it, feed it
 
 1. Read this page (5 minutes).
 2. Do the one-time setup in [`docs/SETUP.md`](docs/SETUP.md) (about 45 minutes).
-3. Read the nine decisions in [`DECISIONS.md`](DECISIONS.md) and decide, or keep the defaults.
+3. Read the ten decisions in [`DECISIONS.md`](DECISIONS.md) and decide, or keep the defaults.
 4. Open Claude Code in this folder and send the prompt in [`KICKOFF-PROMPT.md`](KICKOFF-PROMPT.md).
 5. From then on follow [`docs/WORKFLOW.md`](docs/WORKFLOW.md): one phase per session, tested on both devices.
 
