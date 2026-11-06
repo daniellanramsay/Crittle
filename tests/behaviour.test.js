@@ -390,3 +390,58 @@ test('Set asleep and Set awake', () => {
     { type: 'sleep' },
   ]);
 });
+
+// Losing the hand (PLAN §6.3): cursor:hide. It takes the same route as every
+// other event, so game logic never knows it came from a hand.
+const HIDE = { type: 'cursor:hide' };
+
+test('losing the hand floats a held item back, once', () => {
+  const state = at(launch(), T + 100, [grab('food')]).state;
+  const lost = at(state, T + 200, [HIDE]);
+  assert.deepEqual(lost.effects, [{ type: 'floatBack', item: 'food' }]);
+  assert.equal(lost.state.held, null);
+  assert.deepEqual(at(lost.state, T + 300, [HIDE]).effects, []);
+});
+
+test('a held item floats back even with the hand lost at the mouth', () => {
+  const state = at(launch(), T + 100, [grab('food')]).state;
+  const lost = at(state, T + 200, [{ type: 'grab:move', ...MOUTH }, HIDE]);
+  assert.equal(lost.state.mode, 'idle');
+  assert.deepEqual(lost.effects, [{ type: 'floatBack', item: 'food' }]);
+});
+
+test('a grab:end after the hand was lost is ignored', () => {
+  const state = at(launch(), T + 100, [grab('food')]).state;
+  const lost = at(state, T + 200, [HIDE]).state;
+  const later = at(lost, T + 300, [drop()]);
+  assert.deepEqual(later.effects, []);
+  assert.equal(later.state.mode, 'idle');
+});
+
+test('losing the hand ends the wand, and play stops 2 s later as usual', () => {
+  const playing = at(launch(), T + 100, [wand(100)]).state;
+  assert.equal(playing.mode, 'playing');
+  const lost = at(playing, T + 200, [HIDE]).state;
+  assert.equal(lost.wand, null);
+  assert.equal(lost.mode, 'playing');
+  assert.equal(at(lost, T + 2199).state.mode, 'playing');
+  assert.equal(at(lost, T + 2200).state.mode, 'idle');
+});
+
+test('a finger lifting, which sends grab:end first, is not a second release', () => {
+  const state = at(launch(), T + 100, [grab('food')]).state;
+  const lifted = at(state, T + 200, [drop(FAR_AWAY), HIDE]);
+  assert.deepEqual(lifted.effects, [{ type: 'floatBack', item: 'food' }]);
+});
+
+test('with nothing held and no wand, losing the hand does nothing', () => {
+  const state = launch();
+  const lost = at(state, T + 100, [HIDE]);
+  assert.deepEqual(lost.effects, []);
+  assert.equal(lost.state.wandEndedAt, null);
+});
+
+test('losing the hand is not an interaction: the nap timer keeps running', () => {
+  const state = launch();
+  assert.equal(at(state, T + 100, [HIDE]).state.lastInteractionAt, T);
+});

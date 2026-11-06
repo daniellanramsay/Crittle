@@ -101,12 +101,31 @@ function handle(turn, event) {
       moveWand(turn, event);
       break;
     case 'wand:end':
-      state.wand = null;
-      state.wandEndedAt = state.now;
+      endWand(state);
+      break;
+    case 'cursor:hide':
+      loseCursor(turn);
       break;
     default:
-      // cursor:move, cursor:hide, grab:move, and tricks until Phase 4
+      // cursor:move, grab:move, and tricks until Phase 4
   }
+}
+
+function endWand(state) {
+  state.wand = null;
+  state.wandEndedAt = state.now;
+}
+
+// The hand has gone (PLAN §6.3): a held item floats back and the wand goes. Its
+// later grab:end, if any, is ignored. A finger lifting sends grab:end and
+// wand:end first, so this finds nothing left to do.
+function loseCursor(turn) {
+  const { state, effects } = turn;
+  if (state.held !== null) {
+    effects.push({ type: 'floatBack', item: state.held });
+    state.held = null;
+  }
+  if (state.wand !== null) endWand(state);
 }
 
 // Petting (PLAN §5.6, §6.3): 80 to 1200 units/s pets, faster flinches.

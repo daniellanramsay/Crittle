@@ -47,6 +47,28 @@ export function emit(name, payload = {}) {
   for (const listener of listeners.get(name)) listener(payload);
 }
 
+// Touch or mouse and hands work at the same time, but a grab or wand belongs to
+// the input that started it, until it ends. Until then the other input's grab,
+// wand and cursor:hide events go nowhere, so a touch can't strand a bowl held by
+// hand, and an arm leaving the camera's view can't drop a bowl being dragged by
+// finger (PLAN §6.7; DECISIONS §3). This sits between the inputs and the bus,
+// so game logic still never knows which input was used.
+//
+// Each input gets its own send function: send = gate('hand'), then send(name, payload).
+const OWNED = new Set(['grab:start', 'grab:move', 'grab:end', 'wand:move', 'wand:end', 'cursor:hide']);
+const TAKES_OWNERSHIP = new Set(['grab:start', 'wand:move']);
+const ENDS_OWNERSHIP = new Set(['grab:end', 'wand:end', 'cursor:hide']);
+
+export function createInputGate(send) {
+  let owner = null;
+  return (input) => (name, payload) => {
+    if (OWNED.has(name) && owner !== null && owner !== input) return;
+    if (TAKES_OWNERSHIP.has(name)) owner = input;
+    else if (ENDS_OWNERSHIP.has(name)) owner = null;
+    send(name, payload);
+  };
+}
+
 // Unknown names are dropped; in developer mode they also warn, which shows in
 // the error log.
 function known(name) {
