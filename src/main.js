@@ -1,26 +1,34 @@
-// The game (Phase 1): boot, the game loop, saving, and the wiring between
-// input, the simulation, drawing and the HUD (PLAN §4.4). Phase 0's camera
-// files stay unused until Phase 2.
+// The game: boot, the game loop, saving, and the wiring between input, the
+// simulation, drawing and the HUD (PLAN §4.4).
 import './ui/errorlog.js';
 import { APP_VERSION } from './version.js';
 import { config } from './config.js';
 import * as clock from './clock.js';
-import { EVENTS, on, emit, setDevMode } from './events.js';
+import {
+  EVENTS, on, emit, setDevMode, createInputGate,
+} from './events.js';
 import { createStorage } from './storage.js';
 import {
   catchUp, tickInApp, applyGain, setAsleep, mood, lowestNeed, chooseUpdate, MOOD_LABELS,
 } from './sim/needs.js';
 import { launchState, step, activity, putToSleep, wakeUp } from './sim/behaviour.js';
 import { createPointer } from './input/pointer.js';
-import { createScene } from './render/scene.js';
+import { createCamera, isIPad } from './input/camera.js';
+import { createHandInput, createTiming } from './input/hands.js';
+import { createScene, previewView } from './render/scene.js';
 import { createHud } from './ui/hud.js';
 import { createDevPanel } from './ui/devpanel.js';
 
 applyColours(config.colours);
 registerServiceWorker();
 
-const canvas = document.getElementById('scene');
-const scene = createScene(canvas, config);
+const $ = (id) => document.getElementById(id);
+const canvas = $('scene');
+const video = $('camera-video');
+const scene = createScene(canvas, config, {
+  box: $('preview'), video, dots: $('preview-dots'), hint: $('camera-hint'),
+});
+const drawing = createTiming(config.hands.averageOver); // the drawing rate, for the Hands tab
 let lastWall = clock.wallNow(); // wall-clock time of the last update
 let lastFrameTime = 0; // the browser's time for the last frame
 let lastTimedSave = -Infinity; // frame time of the last 10-second save
@@ -45,8 +53,22 @@ for (const type of EVENTS) {
     scene.onEvent(event);
   });
 }
-createPointer({ element: canvas, toScene: scene.toScene, hitTest: scene.hitTest, emit, cfg: config });
-const hud = createHud({ version: APP_VERSION, onModeChange: setMode });
+// Each input has its own send function, so a grab or wand stays with the input
+// that started it (DECISIONS §3).
+const inputGate = createInputGate(emit);
+createPointer({ element: canvas, toScene: scene.toScene, hitTest: scene.hitTest, emit: inputGate('pointer'), cfg: config });
+const onIPad = isIPad();
+const hands = createHandInput({
+  video, emit: inputGate('hand'), hitTest: scene.hitTest, device: onIPad ? 'ipad' : 'laptop', cfg: config,
+});
+const camera = createCamera({ video, ...config.camera, onChange: (state) => hands.cameraChanged(state === 'on') });
+const hud = createHud({
+  version: APP_VERSION,
+  onModeChange: setMode,
+  onCameraButton: turnOnCamera,
+  onCameraSwitch: setCameraSwitch,
+  onPreviewSwitch: setPreviewSwitch,
+});
 const devPanel = createDevPanel({ game: developerControls(), cfg: config });
 if (loaded.notice) hud.showMessage(loaded.notice);
 
@@ -72,6 +94,7 @@ function frame(frameTime) {
     : tickInApp(save, elapsed, activity(state), config);
   lastWall = wall;
 
+  hands.update(frameTime); // before the cat's step, so its events count this frame
   const result = step(state, { now, events: queue.splice(0), needs: save.needs, random: Math.random }, config);
   state = result.state;
   applyEffects(result.effects);
@@ -91,8 +114,29 @@ function draw(frameTime, animation) {
   // Below 30 the mood names the lowest need (PLAN §5.4).
   const low = moodName === 'attention' || moodName === 'urgent';
   const moodLabel = low ? `${MOOD_LABELS[moodName]}: ${lowest}` : MOOD_LABELS[moodName];
+  const { settings } = save;
+  scene.setHand(hands.cursor);
   scene.draw(frameTime, { name: save.pet.name, mode: state.mode, animation, mood: moodName, moodLabel });
-  hud.update({ needs: save.needs, mood: moodName, moodLabel, lowest, mode: save.settings.mode });
+  scene.updatePreview({
+    ...previewView({
+      cameraOn: camera.state === 'on',
+      previewOn: settings.preview,
+      missingMs: hands.missingFor(frameTime),
+      hintAfterMs: config.gestures.hintAfterMs,
+    }),
+    rawHand: hands.rawHand,
+  });
+  hud.update({
+    needs: save.needs,
+    mood: moodName,
+    moodLabel,
+    lowest,
+    mode: settings.mode,
+    camera: { state: camera.state, refusals: camera.refusals, onIPad, startingTracking: hands.starting },
+    cameraOn: settings.camera,
+    previewOn: settings.preview,
+  });
+  drawing.record(frameTime, 0);
   devPanel.update();
 }
 
@@ -132,8 +176,30 @@ function onVisibilityChange() {
 
 // Live or Relaxed, from Settings (D4).
 function setMode(mode) {
-  save = { ...save, settings: { ...save.settings, mode } };
+  changeSetting({ mode });
+}
+
+function changeSetting(change) {
+  save = { ...save, settings: { ...save.settings, ...change } };
   persist();
+}
+
+// From the Turn on camera and Try again buttons: both are taps, which the first
+// camera start after each launch needs (PLAN §6.6). The detector loads on the
+// first start.
+function turnOnCamera() {
+  camera.start();
+  hands.load(() => hud.showMessage("Hand tracking couldn't start. Touch and mouse still work."));
+}
+
+function setCameraSwitch(on) {
+  changeSetting({ camera: on });
+  if (on) camera.switchOn();
+  else camera.switchOff();
+}
+
+function setPreviewSwitch(preview) {
+  changeSetting({ preview });
 }
 
 // The developer panel's controls (A4).
@@ -149,6 +215,9 @@ function developerControls() {
     get save() {
       return save;
     },
+    hands,
+    cameraOn: () => camera.state === 'on',
+    drawRate: () => drawing.read().rate,
     speed: () => clock.speed(),
     // The game clock jumps forward and catch-up runs, as after real time away.
     awayFor(ms) {

@@ -1,9 +1,17 @@
 // The room (PLAN §4.6, §5.5): the shelf with the food bowl, water bowl and
 // treat jar, treats, the wand, and items floating back. The 1000 × 700 scene
 // is scaled to fit the window and centred, and the margins are painted as wall
-// and floor, so nothing looks letterboxed. The maths comes first and is pure
-// (tests/scene.test.js); the drawing follows.
+// and floor, so nothing looks letterboxed. Over the room go the hand cursor and
+// the command icon (PLAN §6.5, §7.2), and the camera preview sits in a corner.
+// The maths comes first and is pure (tests/scene.test.js); the drawing follows.
 import { drawPlaceholderCat } from './placeholder.js';
+
+// What each trick command shows (PLAN §7.1).
+const COMMANDS = {
+  'trick:sitpretty': { label: 'Sit pretty', draw: drawUpArrow },
+  'trick:highfive': { label: 'High-five', draw: drawSmallHand },
+  'trick:spin': { label: 'Spin', draw: drawTurnArrow },
+};
 
 // The scene's scale and offset in a view of viewWidth × viewHeight CSS pixels.
 export function fitScene(viewWidth, viewHeight, scene) {
@@ -94,15 +102,54 @@ function inBox({ x, y, width, height }, px, py) {
   return Math.abs(px - x) <= width / 2 && Math.abs(py - y) <= height / 2;
 }
 
+// The command icon above the cat's head (PLAN §7.2 step 1). It shows for showMs
+// from the frame after a trick event, and a new event restarts it with a small
+// pop, because taps a second apart would otherwise run together into one long
+// icon (DECISIONS §3). Times are frame times.
+export function createCommandIcon({ showMs, popMs, popScale }) {
+  let name = null;
+  let since = null;
+  return {
+    show(trick) {
+      name = trick;
+      since = null;
+    },
+    // The icon at this frame time, as { name, scale }, or null for nothing to draw.
+    at(time) {
+      if (name === null) return null;
+      since ??= time;
+      const age = time - since;
+      if (age >= showMs) {
+        name = null;
+        return null;
+      }
+      const popped = age < popMs ? (popScale - 1) * (1 - age / popMs) : 0;
+      return { name, scale: 1 + popped };
+    },
+  };
+}
+
+// Whether the preview and the hint show (PLAN §6.5). With the camera on, the
+// preview follows its switch, and appears anyway, with the hint, once no hand
+// has been seen for hintAfterMs.
+export function previewView({ cameraOn, previewOn, missingMs, hintAfterMs }) {
+  const hint = cameraOn && missingMs >= hintAfterMs;
+  return { hint, preview: cameraOn && (previewOn || hint) };
+}
+
 // Drawing. The canvas fills the window at the device's pixel ratio, capped at
-// 2 (PLAN §4.6); index.html gives it touch-action: none.
-export function createScene(canvas, cfg) {
+// 2 (PLAN §4.6); index.html gives it touch-action: none. preview holds the
+// page's preview elements: { box, video, dots, hint }.
+export function createScene(canvas, cfg, preview) {
   const context = canvas.getContext('2d');
   const { layout, colours } = cfg;
   const items = createItems(layout, cfg.floatBackMs);
+  const commandIcon = createCommandIcon(cfg.commandIcon);
   let size = { width: 0, height: 0, ratio: 0 };
   let fit = fitScene(1, 1, cfg.scene);
   let wand = null; // { x, y } while the wand is out
+  let hand = null; // { x, y, pose } while a hand is in play
+  let dotsDrawn = null; // the raw hand the preview's dots show
   resize();
 
   return {
@@ -118,8 +165,13 @@ export function createScene(canvas, cfg) {
       else if (event.type === 'grab:move') items.move(event.x, event.y);
       else if (event.type === 'grab:end') items.drop(event.x, event.y);
       else if (event.type === 'wand:move') wand = { x: event.x, y: event.y };
-      else if (event.type === 'wand:end') wand = null;
+      else if (event.type === 'wand:end' || event.type === 'cursor:hide') wand = null;
+      else if (event.type in COMMANDS) commandIcon.show(event.type);
     },
+    setHand(cursor) {
+      hand = cursor;
+    },
+    updatePreview,
     // cat: { name, mode, animation, mood, moodLabel } for the placeholder.
     draw(time, cat) {
       resize();
@@ -133,8 +185,52 @@ export function createScene(canvas, cfg) {
       drawPlaceholderCat(context, { ...cat, layout, colours, time, wand });
       for (const name of ['food', 'water', 'treat']) if (!items.isHome(name)) drawItem(name, time);
       if (wand) drawWand(wand);
+      drawCommandIcon(commandIcon.at(time));
+      if (hand) drawHandCursor(hand);
     },
   };
+
+  // view: previewView's { preview, hint }, plus rawHand: the landmarks, unmirrored.
+  // The video stays rendered even when it isn't shown, because the iPad may stop
+  // a video that isn't drawn, which would stop detection too. CSS mirrors the
+  // video and its dots together; that mirror is display-only (PLAN §6.1 step 4).
+  function updatePreview({ preview: shown, hint, rawHand }) {
+    if (preview.box.classList.contains('shown') !== shown) preview.box.classList.toggle('shown', shown);
+    if (preview.hint.hidden === hint) preview.hint.hidden = !hint;
+    fitPreview();
+    if (dotsDrawn !== rawHand) drawDots(rawHand);
+  }
+
+  // The camera can turn to portrait when the iPad rotates.
+  function fitPreview() {
+    const { videoWidth, videoHeight } = preview.video;
+    const { longSidePx, shortSidePx } = cfg.preview;
+    const portrait = videoHeight > videoWidth;
+    const width = portrait ? shortSidePx : longSidePx;
+    const height = portrait ? longSidePx : shortSidePx;
+    const ratio = Math.min(window.devicePixelRatio || 1, cfg.scene.maxPixelRatio);
+    if (preview.dots.width === width * ratio && preview.dots.height === height * ratio) return;
+    preview.box.style.width = `${width}px`;
+    preview.box.style.height = `${height}px`;
+    preview.dots.width = width * ratio;
+    preview.dots.height = height * ratio;
+    dotsDrawn = undefined; // resizing cleared them
+  }
+
+  function drawDots(rawHand) {
+    const dots = preview.dots.getContext('2d');
+    const { width, height } = preview.dots;
+    const { dotRadiusPx, dotColour } = cfg.preview;
+    const radius = dotRadiusPx * (width / (preview.box.clientWidth || width));
+    dots.clearRect(0, 0, width, height);
+    dots.fillStyle = dotColour;
+    for (const [x, y] of rawHand ?? []) {
+      dots.beginPath();
+      dots.arc(x * width, y * height, radius, 0, Math.PI * 2);
+      dots.fill();
+    }
+    dotsDrawn = rawHand;
+  }
 
   // Follows the window, including the iPad turning; cheap when nothing changed.
   function resize() {
@@ -242,4 +338,127 @@ export function createScene(canvas, cfg) {
       context.fill();
     }
   }
+
+  // An open hand, or a closed claw while pinching; while pointing, the wand is
+  // the cursor (PLAN §6.5). The shapes differ, so nothing relies on colour.
+  function drawHandCursor({ x, y, pose }) {
+    if (pose === 'point') return;
+    const radius = layout.handCursor / 2;
+    context.save();
+    context.translate(x, y);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    if (pose === 'pinch') drawClaw(context, radius, colours);
+    else drawOpenHand(context, radius, colours);
+    context.restore();
+  }
+
+  function drawCommandIcon(icon) {
+    if (!icon) return;
+    const { x, y, size } = cfg.commandIcon;
+    const { label, draw } = COMMANDS[icon.name];
+    context.save();
+    context.translate(x, y);
+    context.scale(icon.scale, icon.scale);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    context.fillStyle = colours.background;
+    context.strokeStyle = colours.accent;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(0, 0, size / 2, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.save();
+    context.translate(0, -7);
+    draw(context, colours);
+    context.restore();
+    context.fillStyle = colours.text;
+    context.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+    context.textAlign = 'center';
+    context.fillText(label, 0, size / 2 - 12);
+    context.restore();
+  }
+}
+
+// A light line with a dark edge, so it shows over any part of the room.
+function outlined(context, colours, width, path) {
+  context.beginPath();
+  path();
+  context.strokeStyle = colours.background;
+  context.lineWidth = width + 5;
+  context.stroke();
+  context.strokeStyle = colours.text;
+  context.lineWidth = width;
+  context.stroke();
+}
+
+function drawOpenHand(context, radius, colours) {
+  const fingers = [[-0.3, -0.1, -0.5, -0.86], [-0.1, -0.16, -0.17, -1], [0.1, -0.16, 0.17, -0.98], [0.3, -0.08, 0.5, -0.76]];
+  const paths = [...fingers, [-0.34, 0.26, -0.96, -0.1]];
+  for (const [fromX, fromY, toX, toY] of paths) {
+    outlined(context, colours, radius * 0.2, () => {
+      context.moveTo(fromX * radius, fromY * radius);
+      context.lineTo(toX * radius, toY * radius);
+    });
+  }
+  palm(context, radius, colours, 0.5);
+}
+
+// Finger and thumb curved in to meet at the top, over a small palm.
+function drawClaw(context, radius, colours) {
+  for (const side of [-1, 1]) {
+    outlined(context, colours, radius * 0.22, () => {
+      context.moveTo(side * 0.34 * radius, 0.1 * radius);
+      context.quadraticCurveTo(side * 0.72 * radius, -0.56 * radius, 0, -0.9 * radius);
+    });
+  }
+  palm(context, radius, colours, 0.42);
+}
+
+function palm(context, radius, colours, size) {
+  context.fillStyle = colours.text;
+  context.strokeStyle = colours.background;
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.arc(0, 0.22 * radius, size * radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+}
+
+// The command symbols, drawn about the origin, a little above the label.
+function drawUpArrow(context, colours) {
+  context.strokeStyle = colours.accent;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(0, 11);
+  context.lineTo(0, -12);
+  context.moveTo(-9, -3);
+  context.lineTo(0, -12);
+  context.lineTo(9, -3);
+  context.stroke();
+}
+
+function drawSmallHand(context, colours) {
+  context.save();
+  context.translate(0, 2);
+  drawOpenHand(context, 16, { ...colours, text: colours.accent });
+  context.restore();
+}
+
+function drawTurnArrow(context, colours) {
+  const radius = 11;
+  const end = 1.55 * Math.PI;
+  context.strokeStyle = colours.accent;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.arc(0, 0, radius, -0.1 * Math.PI, end);
+  context.stroke();
+  const tipX = radius * Math.cos(end);
+  const tipY = radius * Math.sin(end);
+  context.beginPath();
+  context.moveTo(tipX - 8, tipY - 6);
+  context.lineTo(tipX, tipY);
+  context.lineTo(tipX - 8, tipY + 7);
+  context.stroke();
 }

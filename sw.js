@@ -19,6 +19,8 @@ const APP_SHELL = [
   './src/sim/needs.js',
   './src/sim/behaviour.js',
   './src/input/pointer.js',
+  './src/input/handmath.js',
+  './src/input/gestures.js',
   './src/render/scene.js',
   './src/render/placeholder.js',
   './src/ui/hud.js',

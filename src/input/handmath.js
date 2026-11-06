@@ -100,6 +100,13 @@ export function clampToScene({ x, y }, scene) {
   return { x: Math.min(scene.width, Math.max(0, x)), y: Math.min(scene.height, Math.max(0, y)) };
 }
 
+// A recording in the PLAN §6.8 format. frames hold { t, hand }: t is ms since the
+// recording started, and hand is raw, or null when no hand was found, so a
+// replay exercises the whole pipeline.
+export function buildRecording(frames, video, device) {
+  return { format: 1, device, video: { width: video.width, height: video.height }, frames };
+}
+
 // Adds a cursor sample and drops those older than windowMs before it. Returns a
 // new list; samples are { x, y, t } with t in ms.
 export function addToTrail(trail, sample, windowMs) {

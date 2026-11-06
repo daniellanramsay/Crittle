@@ -1,11 +1,12 @@
-// The developer panel (A4): the Time, Meters and Save tabs. The Errors tab is
-// the error log (A6). errorlog.js fills it, opens the panel after 5 taps on
-// the version label and closes it, so the panel and its Errors tab still work
+// The developer panel (A4): the Time, Meters, Hands and Save tabs. The Errors
+// tab is the error log (A6). errorlog.js fills it, opens the panel after 5 taps
+// on the version label and closes it, so the panel and its Errors tab still work
 // if the game fails to load (DECISIONS §3).
 //
 // game is main.js's set of developer controls: awayFor, inAppFor, setSpeed,
 // speed, clockBack, setMeter, resetMeters, setAsleep, resetSave,
-// enableDevMode, and save (the current save).
+// enableDevMode, save (the current save), hands (the hand input), cameraOn and
+// drawRate.
 
 const METERS = [
   ['hunger', 'Hunger'],
@@ -21,10 +22,16 @@ export function createDevPanel({ game, cfg }) {
   const tabs = [...panel.querySelectorAll('[role="tab"]')];
   const speedButtons = [];
   const meterInputs = new Map();
+  const handsReadout = preBlock();
+  const tapList = preBlock();
+  const takeNote = document.createElement('p');
+  let take = null; // the recording under way: { file, phase, until }
+  let recordButton = null;
   let wasOpen = false;
 
   buildTime($('devpanel-time'));
   buildMeters($('devpanel-meters'));
+  buildHands($('devpanel-hands'));
   buildSave($('devpanel-save'));
   for (const tab of tabs) tab.addEventListener('click', () => select(tab.dataset.tab));
   select('time');
@@ -36,6 +43,7 @@ export function createDevPanel({ game, cfg }) {
       // Opening the panel turns on developer mode (DECISIONS §3).
       if (open && !wasOpen) game.enableDevMode();
       wasOpen = open;
+      followTake(); // a recording carries on even if the panel closes
       if (open) refresh();
     },
   };
@@ -142,6 +150,190 @@ export function createDevPanel({ game, cfg }) {
     section.append(note);
   }
 
+  // PLAN §6.8: live readings, a tap log, a slider for every threshold, and the
+  // recorder.
+  function buildHands(section) {
+    const note = status();
+    const heading = (text) => {
+      const element = document.createElement('h3');
+      element.textContent = text;
+      return element;
+    };
+    section.append(heading('Readings'), handsReadout);
+    section.append(heading('Taps, newest first'), tapList);
+    const taps = document.createElement('div');
+    taps.className = 'devpanel-buttons';
+    taps.append(button('Clear taps', () => game.hands.clearTaps()));
+    section.append(taps);
+    buildRecorder(section);
+    section.append(heading('Thresholds'));
+    const hint = document.createElement('p');
+    hint.className = 'devpanel-hint';
+    hint.textContent = 'Changes apply at once and last until a reload. Copy JSON keeps them: paste it to Claude Code.';
+    section.append(hint);
+    let group = null;
+    for (const slider of cfg.devPanel.sliders) {
+      if (slider.group !== group) {
+        group = slider.group;
+        const title = document.createElement('strong');
+        title.textContent = group;
+        const line = document.createElement('p');
+        line.className = 'devpanel-hint';
+        line.append(title);
+        section.append(line);
+      }
+      section.append(buildSlider(slider));
+    }
+    const copyBox = preBlock();
+    copyBox.hidden = true;
+    const row = document.createElement('div');
+    row.className = 'devpanel-buttons';
+    row.append(button('Copy JSON', () => copyJson(copyBox, note)));
+    section.append(row, copyBox, note);
+  }
+
+  function buildSlider({ path, label, min, max, step }) {
+    const row = document.createElement('div');
+    row.className = 'devpanel-slider';
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.id = `devpanel-slider-${path.replaceAll('.', '-')}`;
+    input.value = String(readPath(cfg, path));
+    const name = document.createElement('label');
+    name.htmlFor = input.id;
+    name.textContent = label;
+    const value = document.createElement('output');
+    value.htmlFor = input.id;
+    const places = (String(step).split('.')[1] ?? '').length;
+    const show = () => {
+      value.textContent = readPath(cfg, path).toFixed(places);
+    };
+    input.addEventListener('input', () => {
+      writePath(cfg, path, Number(input.value));
+      show();
+    });
+    show();
+    row.append(name, value, input);
+    return row;
+  }
+
+  function copyJson(box, note) {
+    const { gestures, behaviour: { strokeSpeed } } = cfg;
+    const text = JSON.stringify({ gestures, behaviour: { strokeSpeed } }, null, 2);
+    box.textContent = text;
+    navigator.clipboard.writeText(text).then(
+      () => {
+        box.hidden = true;
+        note.textContent = 'Copied.';
+      },
+      () => {
+        // The Clipboard API is missing or was refused: select the text instead.
+        box.hidden = false;
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        note.textContent = "Couldn't copy automatically. The text is selected: press Ctrl+C, or tap Copy in the iPad's menu.";
+      },
+    );
+  }
+
+  // The recorder (PLAN §6.8, A11): pick the recording, so the file gets its
+  // exact name, then a countdown to get into position, then 10 s. Numbers only,
+  // never images.
+  function buildRecorder(section) {
+    const { files } = cfg.devPanel.recording;
+    const title = document.createElement('h3');
+    title.textContent = 'Record';
+    const hint = document.createElement('p');
+    hint.className = 'devpanel-hint';
+    hint.textContent = 'Saves landmark numbers only, never pictures. The file goes to your Downloads folder.';
+    const choice = document.createElement('select');
+    choice.id = 'devpanel-recording';
+    choice.setAttribute('aria-label', 'Which recording');
+    for (const file of files) choice.add(new Option(file, file));
+    recordButton = button('Record', () => startTake(choice.value));
+    const row = document.createElement('div');
+    row.className = 'devpanel-buttons';
+    row.append(choice, recordButton);
+    takeNote.className = 'devpanel-take';
+    takeNote.setAttribute('role', 'status');
+    section.append(title, hint, row, takeNote);
+  }
+
+  function startTake(file) {
+    if (!game.cameraOn()) {
+      takeNote.textContent = 'Turn the camera on first.';
+      return;
+    }
+    take = { file, phase: 'countdown', until: performance.now() + cfg.devPanel.recording.countdownMs };
+    recordButton.disabled = true;
+  }
+
+  // Runs the countdown and the recording from the browser's own time, so Pause
+  // and 60× never change them.
+  function followTake() {
+    if (!take) return;
+    const now = performance.now();
+    const left = Math.max(0, Math.ceil((take.until - now) / 1000));
+    if (take.phase === 'countdown') {
+      if (!game.cameraOn()) {
+        endTake('The camera went off, so nothing was recorded.');
+      } else if (now >= take.until) {
+        const { lengthMs } = cfg.devPanel.recording;
+        take = { ...take, phase: 'recording', until: now + lengthMs };
+        game.hands.record(lengthMs, finishTake);
+      } else {
+        showTake(`Get ready: ${left}`);
+      }
+    } else {
+      showTake(`Recording: ${left} s left`);
+    }
+  }
+
+  function showTake(text) {
+    if (takeNote.textContent !== text) takeNote.textContent = text;
+  }
+
+  function endTake(text) {
+    take = null;
+    recordButton.disabled = false;
+    takeNote.textContent = text;
+  }
+
+  function finishTake(recording) {
+    if (!recording) {
+      endTake('The camera went off, so nothing was saved.');
+      return;
+    }
+    const { file } = take;
+    const seen = recording.frames.filter(({ hand }) => hand !== null).length;
+    download(file, JSON.stringify(recording));
+    endTake(`Saved ${file}: ${recording.frames.length} frames, ${seen} with a hand.`);
+  }
+
+  function handsReadoutText() {
+    const { readings, pose, stats, delegate, video } = game.hands.readout;
+    const measured = stats && stats.count > 1;
+    const lines = [`Pose: ${pose}`];
+    if (readings) {
+      const { s, distances } = readings;
+      lines.push(`s: ${s.toFixed(1)} px`);
+      for (const finger of ['index', 'middle', 'ring', 'pinky']) {
+        lines.push(`Thumb to ${finger}: ${distances[finger].toFixed(2)} s`);
+      }
+    }
+    lines.push(`Detection: ${measured ? `${stats.time.toFixed(1)} ms, ${stats.rate.toFixed(1)} fps` : '–'}`);
+    lines.push(`Delegate: ${delegate}`);
+    lines.push(`Drawing: ${game.drawRate().toFixed(1)} fps`);
+    lines.push(`Video: ${video.width ? `${video.width} × ${video.height}` : '–'}`);
+    return lines.join('\n');
+  }
+
   function buildSave(section) {
     const json = document.createElement('pre');
     json.className = 'devpanel-json';
@@ -184,7 +376,44 @@ export function createDevPanel({ game, cfg }) {
       const text = JSON.stringify(save, null, 2);
       if (json.textContent !== text) json.textContent = text;
     }
+    if (!$('devpanel-hands').hidden) {
+      const readout = handsReadoutText();
+      if (handsReadout.textContent !== readout) handsReadout.textContent = readout;
+      const { taps } = game.hands.readout;
+      const log = taps.map(({ finger, count }) => `${finger} ${count}`).reverse().join('\n') || 'No taps yet.';
+      if (tapList.textContent !== log) tapList.textContent = log;
+    }
   }
+}
+
+// config paths such as 'gestures.tap.start'.
+function readPath(object, path) {
+  return path.split('.').reduce((value, key) => value[key], object);
+}
+
+function writePath(object, path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  keys.reduce((inner, key) => inner[key], object)[last] = value;
+}
+
+function preBlock() {
+  const element = document.createElement('pre');
+  element.className = 'devpanel-json';
+  return element;
+}
+
+// Saves a file through a download link. It never navigates, so the URL doesn't
+// change (PLAN §4.5 rule 3).
+function download(name, text) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = name;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 function group(section, title, hint, buttons) {

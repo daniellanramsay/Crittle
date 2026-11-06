@@ -79,13 +79,9 @@ export const config = {
 
   colours,
 
-  // Hand landmarks drawn over the video, in video pixels (DECISIONS §6).
-  landmarks: {
-    dotRadiusPx: 4,
-    dotColour: colours.accent,
-    lineWidthPx: 2,
-    lineColour: '#ffffff',
-  },
+  // The camera preview (PLAN §6.5): 160 × 120 CSS pixels, turned to suit a
+  // portrait camera, with dots on the landmarks (DECISIONS §6).
+  preview: { longSidePx: 160, shortSidePx: 120, dotRadiusPx: 2, dotColour: colours.accent },
 
   // The scene (PLAN §4.6): a fixed area scaled to fit the window, drawn at the
   // device's pixel ratio up to maxPixelRatio.
@@ -104,7 +100,13 @@ export const config = {
     cat: { left: 250, top: 280, width: 240, height: 340 },
     mouth: { x: 480, y: 395 },
     feedingSpot: { x: 550, y: 600 },
+    handCursor: 70, // across
   },
+
+  // Above the cat's head, for showMs after any trick event (PLAN §7.2 step 1). A
+  // new tap restarts it, popping from popScale to full size over popMs, so each
+  // tap shows even when the icons overlap (DECISIONS §6).
+  commandIcon: { x: 422, y: 148, size: 64, showMs: 1500, popMs: 200, popScale: 1.3 },
 
   // Needs (PLAN §5.1): one point lost per interval, in the app and away (Live).
   needs: {
@@ -168,6 +170,52 @@ export const config = {
     inAppFor: [MINUTE, 10 * MINUTE, HOUR],
     speeds: [0, 1, 10, 60],
     clockBackMs: HOUR,
+    tapLogSize: 20,
+    // The Hands tab's recorder (PLAN §6.8, A11): the eight recordings in the
+    // Phase 2 brief, a countdown to get into position, then 10 s.
+    recording: {
+      countdownMs: 3000,
+      lengthMs: 10000,
+      files: [
+        'gesture-palm.json',
+        'gesture-pinch.json',
+        'gesture-point.json',
+        'gesture-tap-middle.json',
+        'gesture-tap-ring.json',
+        'gesture-tap-pinky.json',
+        'gesture-nohand.json',
+        'gesture-mixed.json',
+      ],
+    },
+    // The Hands tab's sliders: every threshold in PLAN §6, each a path into this
+    // config with its label and range. A quarter to four times the starting
+    // value; 0 to 1 for the camera region; 1 to 6 for the detection count
+    // (DECISIONS §6).
+    sliders: [
+      { group: 'Smoothing (cursor only)', path: 'gestures.filter.minCutoff', label: 'Min cut-off', min: 0.25, max: 4, step: 0.05 },
+      { group: 'Smoothing (cursor only)', path: 'gestures.filter.beta', label: 'Beta', min: 0.00175, max: 0.028, step: 0.00025 },
+      { group: 'Smoothing (cursor only)', path: 'gestures.filter.dCutoff', label: 'Speed cut-off', min: 0.25, max: 4, step: 0.05 },
+      { group: 'Camera region', path: 'gestures.region.left', label: 'Left', min: 0, max: 1, step: 0.01 },
+      { group: 'Camera region', path: 'gestures.region.right', label: 'Right', min: 0, max: 1, step: 0.01 },
+      { group: 'Camera region', path: 'gestures.region.top', label: 'Top', min: 0, max: 1, step: 0.01 },
+      { group: 'Camera region', path: 'gestures.region.bottom', label: 'Bottom', min: 0, max: 1, step: 0.01 },
+      { group: 'Poses', path: 'gestures.extendedRatio', label: 'Extended finger', min: 0.29, max: 4.6, step: 0.01 },
+      { group: 'Poses', path: 'gestures.confirmDetections', label: 'Confirm detections', min: 1, max: 6, step: 1 },
+      { group: 'Poses', path: 'gestures.point.holdMs', label: 'Point hold ms', min: 38, max: 600, step: 1 },
+      { group: 'Pinch', path: 'gestures.pinch.start', label: 'Start (s)', min: 0.08, max: 1.2, step: 0.01 },
+      { group: 'Pinch', path: 'gestures.pinch.end', label: 'End (s)', min: 0.11, max: 1.8, step: 0.01 },
+      { group: 'Pinch', path: 'gestures.pinch.holdMs', label: 'Hold ms', min: 30, max: 480, step: 1 },
+      { group: 'Thumb taps', path: 'gestures.tap.start', label: 'Start (s)', min: 0.08, max: 1.2, step: 0.01 },
+      { group: 'Thumb taps', path: 'gestures.tap.end', label: 'End (s)', min: 0.11, max: 1.8, step: 0.01 },
+      { group: 'Thumb taps', path: 'gestures.tap.indexFar', label: 'Index far (s)', min: 0.11, max: 1.8, step: 0.01 },
+      { group: 'Thumb taps', path: 'gestures.tap.minMs', label: 'Shortest ms', min: 15, max: 240, step: 1 },
+      { group: 'Thumb taps', path: 'gestures.tap.maxMs', label: 'Longest ms', min: 113, max: 1800, step: 1 },
+      { group: 'Thumb taps', path: 'gestures.tap.cooldownMs', label: 'Cooldown ms', min: 150, max: 2400, step: 10 },
+      { group: 'No hand', path: 'gestures.noHandMs', label: 'No hand ms', min: 75, max: 1200, step: 5 },
+      { group: 'No hand', path: 'gestures.hintAfterMs', label: 'Hint after ms', min: 500, max: 8000, step: 50 },
+      { group: 'Petting', path: 'behaviour.strokeSpeed.min', label: 'Slowest stroke', min: 20, max: 320, step: 1 },
+      { group: 'Petting', path: 'behaviour.strokeSpeed.max', label: 'Fastest stroke', min: 300, max: 4800, step: 10 },
+    ],
   },
 
   // The hidden learning speed, rolled once for each new cat (PLAN §7.3) and

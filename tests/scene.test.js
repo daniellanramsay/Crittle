@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { config } from '../src/config.js';
-import { fitScene, toScenePoint, hitTest, createItems } from '../src/render/scene.js';
+import {
+  fitScene, toScenePoint, hitTest, createItems, createCommandIcon, previewView,
+} from '../src/render/scene.js';
 
 const { layout } = config;
 
@@ -100,4 +102,62 @@ test('bowls on the shelf are out of the mouth\'s reach', () => {
     const distance = Math.hypot(layout[name].x - mouth.x, layout[name].y - mouth.y);
     assert.ok(distance > config.behaviour.mouthReach, `${name} is ${distance} from the mouth`);
   }
+});
+
+// The command icon (PLAN §7.2 step 1) and the camera preview (PLAN §6.5).
+const ICON = config.commandIcon;
+
+test('the command icon shows for 1.5 s from the frame after the event', () => {
+  const icon = createCommandIcon(ICON);
+  assert.equal(icon.at(1000), null, 'nothing before any event');
+  icon.show('trick:spin');
+  assert.equal(icon.at(2000).name, 'trick:spin');
+  assert.equal(icon.at(3499).name, 'trick:spin');
+  assert.equal(icon.at(3500), null);
+  assert.equal(icon.at(3501), null, 'and it stays gone');
+});
+
+test('the command icon pops, then settles at full size', () => {
+  const icon = createCommandIcon(ICON);
+  icon.show('trick:spin');
+  near(icon.at(1000).scale, ICON.popScale, 'first frame');
+  near(icon.at(1100).scale, 1 + (ICON.popScale - 1) / 2, 'half way');
+  near(icon.at(1200).scale, 1, 'after the pop');
+  near(icon.at(2000).scale, 1, 'later');
+});
+
+test('a new tap restarts the icon, with a pop, even while the last one shows', () => {
+  const icon = createCommandIcon(ICON);
+  icon.show('trick:sitpretty');
+  icon.at(1000);
+  icon.at(2000); // a second later, still showing
+  icon.show('trick:sitpretty');
+  near(icon.at(2010).scale, ICON.popScale, 'it pops again');
+  assert.equal(icon.at(3509).name, 'trick:sitpretty', 'and lasts its full time again');
+  assert.equal(icon.at(3510), null);
+});
+
+test('a new tap can change which icon shows', () => {
+  const icon = createCommandIcon(ICON);
+  icon.show('trick:sitpretty');
+  icon.at(1000);
+  icon.show('trick:highfive');
+  assert.equal(icon.at(1100).name, 'trick:highfive');
+});
+
+test('the preview follows its switch while the camera is on', () => {
+  const view = (previewOn) => previewView({ cameraOn: true, previewOn, missingMs: 0, hintAfterMs: 2000 });
+  assert.deepEqual(view(true), { preview: true, hint: false });
+  assert.deepEqual(view(false), { preview: false, hint: false });
+});
+
+test('with no hand for 2 s the hint shows, and the preview appears even if switched off', () => {
+  const view = (missingMs, previewOn) => previewView({ cameraOn: true, previewOn, missingMs, hintAfterMs: 2000 });
+  assert.deepEqual(view(1999, false), { preview: false, hint: false });
+  assert.deepEqual(view(2000, false), { preview: true, hint: true });
+  assert.deepEqual(view(2000, true), { preview: true, hint: true });
+});
+
+test('with the camera off, neither shows', () => {
+  assert.deepEqual(previewView({ cameraOn: false, previewOn: true, missingMs: 9000, hintAfterMs: 2000 }), { preview: false, hint: false });
 });

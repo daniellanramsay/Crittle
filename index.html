@@ -171,6 +171,58 @@
       text-align: center;
     }
 
+    /* The camera corner: the button, the hint and the preview. Its empty parts
+       let touches through to the room. */
+    .camera {
+      position: fixed;
+      right: max(8px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      width: min(100% - 16px, 340px);
+      pointer-events: none;
+    }
+
+    .camera button { pointer-events: auto; }
+
+    .camera-note {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--panel);
+      font-weight: 600;
+    }
+
+    /* The CSS mirror is display-only (PLAN §6.1 step 4). Until it's shown the
+       preview is nearly clear rather than hidden: the iPad may stop a video
+       that isn't drawn, which would stop hand tracking too. */
+    .preview {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #000;
+      opacity: 0.01;
+      transform: scaleX(-1);
+    }
+
+    .preview.shown {
+      position: relative;
+      opacity: 1;
+    }
+
+    .preview video,
+    .preview canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
     /* A message, such as a save that couldn't be read */
     .message {
       position: fixed;
@@ -331,6 +383,48 @@
     }
 
     .devpanel-confirm p { flex-basis: 100%; margin: 0; }
+
+    /* The Hands tab's sliders */
+    .devpanel-slider {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0 8px;
+      margin-bottom: 4px;
+    }
+
+    .devpanel-slider output { font-variant-numeric: tabular-nums; }
+
+    .devpanel-slider input {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-height: 44px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .devpanel-take {
+      min-height: 1.45em;
+      margin-top: 8px;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .devpanel select {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px 10px;
+      border: 1px solid rgb(244 241 234 / 0.6);
+      border-radius: 8px;
+      background: #000;
+      color: var(--text);
+      font: inherit;
+    }
+
+    .devpanel select:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 3px;
+    }
   </style>
 </head>
 <body>
@@ -341,6 +435,19 @@
     <p class="mood" id="mood" role="status"></p>
     <button type="button" id="settings-button">Settings</button>
   </header>
+
+  <!-- The camera corner (PLAN §6.5, §6.6). The video is never hidden; see the
+       note on .preview above. -->
+  <div class="camera">
+    <p class="camera-note" id="camera-status" role="status" hidden></p>
+    <button type="button" id="camera-button" hidden>Turn on camera</button>
+    <button type="button" id="camera-retry" hidden>Try again</button>
+    <p class="camera-note" id="camera-hint" role="status" hidden>Show your hand to the camera</p>
+    <div class="preview" id="preview">
+      <video id="camera-video" playsinline muted autoplay></video>
+      <canvas id="preview-dots"></canvas>
+    </div>
+  </div>
 
   <div class="message" id="message" role="alert" hidden>
     <p id="message-text"></p>
@@ -358,6 +465,17 @@
       <label class="choice">
         <input type="radio" name="mode" value="relaxed">
         <span><strong>Relaxed:</strong> needs pause while you're away.</span>
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>Camera</legend>
+      <label class="choice">
+        <input type="checkbox" id="setting-camera">
+        <span><strong>Hand tracking:</strong> offer to turn on the camera.</span>
+      </label>
+      <label class="choice">
+        <input type="checkbox" id="setting-preview">
+        <span><strong>Camera preview:</strong> show the small picture in the corner.</span>
       </label>
     </fieldset>
     <p id="settings-version"></p>
@@ -379,11 +497,13 @@
     <div class="tabs" role="tablist" aria-label="Developer panel">
       <button type="button" role="tab" id="tab-time" data-tab="time" aria-controls="devpanel-time" aria-selected="false">Time</button>
       <button type="button" role="tab" id="tab-meters" data-tab="meters" aria-controls="devpanel-meters" aria-selected="false">Meters</button>
+      <button type="button" role="tab" id="tab-hands" data-tab="hands" aria-controls="devpanel-hands" aria-selected="false">Hands</button>
       <button type="button" role="tab" id="tab-save" data-tab="save" aria-controls="devpanel-save" aria-selected="false">Save</button>
       <button type="button" role="tab" id="tab-errors" data-tab="errors" aria-controls="devpanel-errors" aria-selected="true">Errors</button>
     </div>
     <section id="devpanel-time" role="tabpanel" aria-labelledby="tab-time" hidden></section>
     <section id="devpanel-meters" role="tabpanel" aria-labelledby="tab-meters" hidden></section>
+    <section id="devpanel-hands" role="tabpanel" aria-labelledby="tab-hands" hidden></section>
     <section id="devpanel-save" role="tabpanel" aria-labelledby="tab-save" hidden></section>
     <section id="devpanel-errors" role="tabpanel" aria-labelledby="tab-errors">
       <p id="errorlog-summary"></p>

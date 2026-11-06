@@ -1,14 +1,16 @@
 // Starts, stops and retries the camera (PLAN §6.6). The first start after each
 // launch comes from a tap: main.js calls start() only from a button's click.
-// After that the camera stops while the page is hidden and restarts by itself
-// on return. Frames are only shown and handed to the detector; they are never
-// stored or sent.
+// After that the camera stops while the page is hidden or the settings switch
+// is off, and restarts by itself on return if it was running. Frames are only
+// shown and handed to the detector; they are never stored or sent.
 
 export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
   let state = 'off'; // off, starting, on or failed
   let stream = null;
   let attempt = 0; // raised by every start and release, so a late result from an older start is ignored
   let resumeOnShow = false;
+  let resumeOnSwitch = false;
+  let refusals = 0; // permission refusals in a row (see hud.js, cameraMessage)
 
   document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -16,16 +18,30 @@ export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
     get state() {
       return state;
     },
+    get refusals() {
+      return refusals;
+    },
     start,
-    stop() {
+    // The settings switch. Switching back on restarts the camera by itself only
+    // if it was running; otherwise the Turn on camera button returns.
+    switchOff() {
+      resumeOnSwitch = isRunning() || resumeOnShow;
       resumeOnShow = false;
       release();
       setState('off');
     },
+    switchOn() {
+      if (resumeOnSwitch) start();
+      resumeOnSwitch = false;
+    },
   };
 
+  function isRunning() {
+    return state === 'starting' || state === 'on';
+  }
+
   async function start() {
-    if (state === 'starting' || state === 'on') return;
+    if (isRunning()) return;
     const id = ++attempt;
     setState('starting');
     try {
@@ -48,7 +64,10 @@ export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
       video.muted = true;
       video.srcObject = stream;
       await Promise.all([video.play(), firstFrame()]);
-      if (id === attempt) setState('on');
+      if (id === attempt) {
+        refusals = 0;
+        setState('on');
+      }
     } catch (error) {
       if (id === attempt) fail(error);
     }
@@ -78,6 +97,9 @@ export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
 
   function fail(error) {
     console.error('Camera failed:', error);
+    // After Don't Allow the iPad usually won't ask again until the app is
+    // reopened, so a second refusal in a row says how to get the prompt back.
+    refusals = error?.name === 'NotAllowedError' ? refusals + 1 : 0;
     release();
     setState('failed');
   }
@@ -93,7 +115,7 @@ export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
 
   function onVisibilityChange() {
     if (document.visibilityState === 'hidden') {
-      if (state === 'starting' || state === 'on') {
+      if (isRunning()) {
         release();
         resumeOnShow = true;
         setState('off');
@@ -112,4 +134,11 @@ export function createCamera({ video, constraints, startTimeoutMs, onChange }) {
 
 function stopTracks(mediaStream) {
   for (const track of mediaStream.getTracks()) track.stop();
+}
+
+// iPadOS Safari calls itself a Mac, so a touch screen tells them apart. The
+// recordings and the Try again message need to know.
+export function isIPad() {
+  const { userAgent, maxTouchPoints } = navigator;
+  return /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
