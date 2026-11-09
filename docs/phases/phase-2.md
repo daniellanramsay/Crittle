@@ -68,12 +68,12 @@ Developer panel → Hands: pick the recording, click **Record**, get into positi
 | File | During the 10 s | Expected when replayed |
 | --- | --- | --- |
 | `gesture-palm.json` | Open hand, moving slowly left and right | Mostly open palm; 0 taps; 0 pinches |
-| `gesture-pinch.json` | Pinch and release 3 times, about 1 s apart | Exactly 3 pinch starts and 3 ends; 0 taps |
+| `gesture-pinch.json` | Start with the hand open, then pinch and release 3 times, about 1 s apart; keep the hand open until "Saved" | Exactly 3 pinch starts and 3 ends; 0 taps |
 | `gesture-point.json` | Point and draw circles | Mostly point; 0 taps; 0 pinches |
-| `gesture-tap-middle.json` | 5 thumb-to-middle taps, about 1 s apart, other fingers relaxed | Exactly 5 middle taps; no other taps; 0 pinches |
-| `gesture-tap-ring.json` | 5 thumb-to-ring taps | Exactly 5 ring taps; no other taps; 0 pinches |
-| `gesture-tap-pinky.json` | 5 thumb-to-pinky taps | Exactly 5 pinky taps; no other taps; 0 pinches |
-| `gesture-nohand.json` | Hand in view 3 s, out of view 4 s, back in for 3 s | One no-hand period, starting about 300 ms after the hand leaves |
+| `gesture-tap-middle.json` | 5 thumb-to-middle taps, about one every 2 s, starting as soon as recording begins so all five finish; other fingers open | Exactly 5 middle taps; no other taps; 0 pinches |
+| `gesture-tap-ring.json` | 5 thumb-to-ring taps, the same way | Exactly 5 ring taps; no other taps; 0 pinches |
+| `gesture-tap-pinky.json` | 5 thumb-to-pinky taps, the same way | Exactly 5 pinky taps; no other taps; 0 pinches |
+| `gesture-nohand.json` | Hand in view 3 s, out of view 4 s, then back in until "Saved" | One no-hand period, starting about 300 ms after the hand leaves |
 | `gesture-mixed.json` | Natural play: palm, point and pinch, with no taps | 0 taps |
 
 If a recording doesn't match its expectation because of the performance itself, for example an accidental pinch, record it again. Never loosen a test to fit a bad recording.
@@ -83,7 +83,8 @@ If a recording doesn't match its expectation because of the performance itself, 
 - **`tests/handmath.test.js`:** the filter on synthetic data (a steady input stays steady, and a step input follows quickly); scene mapping at the corners and outside the region; *s*; the extended-finger rule.
 - **`tests/gestures-synthetic.test.js`:** hand-built frames that check each rule precisely:
   - A pinch starts after 120 ms below 0.30 *s* and ends above 0.45 *s*
-  - Taps of 60 and 450 ms count; taps of 40 and 500 ms don't
+  - With the plan's starting values, taps of 60 and 450 ms count and taps of 40 and 500 ms don't; with the tuned values (`DECISIONS.md` §5), taps up to the longest count
+  - A tap needs the other two tap fingers straight
   - The 600 ms cooldown; the index-near rule blocks taps
   - Confirmation needs 3 detections; no-hand begins after 300 ms
   - The pose holds during a tap contact; no taps while holding an item
@@ -103,7 +104,7 @@ Run on the laptop at localhost, then in the installed laptop app and the install
 2. **Petting:** palm over the cat, moving gently. The cat is petted and affection rises. A fast swipe makes it flinch.
 3. **Feeding:** pinch over the food bowl and it lifts. Move it to the mouth and release: the cat eats. Do the same with the water bowl and a treat. Release one elsewhere: it floats back.
 4. **Wand:** point, and the wand appears at your fingertip. Move it fast: the cat pounces. Relax your hand: the wand goes, and about 2 s later the cat is idle.
-5. **Taps:** for each finger, make 20 deliberate taps, about one a second. Each tap restarts the command icon with a small pop, and the tap log in developer panel → Hands numbers them for you. You need at least 18 per finger, each with the right icon.
+5. **Taps:** for each finger, make 20 deliberate taps with your other fingers open, about one every 2 seconds. Each tap restarts the command icon with a small pop, and the tap log in developer panel → Hands numbers them for you. You need at least 18 per finger, each with the right icon.
 6. Play normally for 2 minutes (petting, feeding, wand) without tapping. No command icon appears.
 7. A pinch never shows a command icon, and a tap never grabs anything.
 8. Holding a bowl, pull your hand out of view. About 0.3 s later the bowl starts floating back, and it is on the shelf within 1 s.

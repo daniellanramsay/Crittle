@@ -41,6 +41,13 @@ function rawHand({ x = 320, y = 320, curled = [], touch = null } = {}) {
   return points.map(([dx, dy]) => [1 - (x + dx) / VIDEO.width, (y + dy) / VIDEO.height, 0]);
 }
 
+// PLAN §6.3's starting values for the tap rules the brief lists. config.js holds
+// the values tuned on Daniella's recordings (DECISIONS §5).
+const STARTING = structuredClone(config);
+STARTING.gestures.tap.maxMs = 450;
+STARTING.gestures.tap.indexFar = 0.45;
+const LONGEST = config.gestures.tap.maxMs;
+
 const open = (where) => rawHand(where);
 const pointing = (where) => rawHand({ ...where, curled: ['middle', 'ring', 'pinky'] });
 const relaxed = (where) => rawHand({ ...where, curled: ['ring', 'pinky'] });
@@ -292,17 +299,47 @@ test('a jump between poses never reads as a fast swipe', () => {
   for (const { state } of steps.slice(-9)) assert.ok(state.speed < 80, `speed ${state.speed}`);
 });
 
-test('a 60 ms tap and a 450 ms tap count', () => {
+test('with the starting values, a 60 ms tap and a 450 ms tap count', () => {
   for (const contactMs of [60, 450]) {
-    const steps = fine(tapScript('middle', contactMs));
+    const steps = fine(tapScript('middle', contactMs), { cfg: STARTING });
     assert.deepEqual(trickEvents(steps).map(({ type }) => type), ['trick:sitpretty'], `${contactMs} ms`);
   }
 });
 
-test('a 40 ms tap and a 500 ms tap do not', () => {
+test('with the starting values, a 40 ms tap and a 500 ms tap do not', () => {
   for (const contactMs of [40, 500]) {
-    assert.equal(trickEvents(fine(tapScript('middle', contactMs))).length, 0, `${contactMs} ms`);
+    assert.equal(trickEvents(fine(tapScript('middle', contactMs), { cfg: STARTING })).length, 0, `${contactMs} ms`);
   }
+});
+
+test('with the tuned values, slow taps like Daniella\'s count, up to the longest', () => {
+  for (const contactMs of [500, 950, LONGEST]) {
+    assert.equal(trickEvents(fine(tapScript('ring', contactMs))).length, 1, `${contactMs} ms`);
+  }
+  assert.equal(trickEvents(fine(tapScript('ring', LONGEST + 50))).length, 0, 'just too long');
+});
+
+test('a tap needs the other two tap fingers straight', () => {
+  // A relaxed hand: ring and pinky curled, the thumb on the middle tip.
+  const curled = rawHand({ curled: ['ring', 'pinky'], touch: { finger: 'middle', gap: 0.1 } });
+  const steps = fine([[40, open()], [15, curled], [30, open()]]);
+  assert.equal(trickEvents(steps).length, 0);
+  assert.ok(steps.every(({ state }) => state.contact === null), 'no contact starts either');
+});
+
+test('a finger curling part-way through spoils the tap', () => {
+  const curling = rawHand({ curled: ['pinky'], touch: { finger: 'middle', gap: 0.1 } });
+  const steps = fine([[40, open()], [8, touching('middle')], [3, curling], [8, touching('middle')], [30, open()]]);
+  assert.equal(trickEvents(steps).length, 0);
+});
+
+test('with the tuned values, the index 0.4 s away no longer blocks a tap', () => {
+  const nearIndex = touching('middle');
+  const [thumbX, thumbY] = nearIndex[4];
+  nearIndex[8] = [thumbX + 0.05, thumbY, 0]; // 32 px, 0.40 s
+  const script = [[40, open()], [15, nearIndex], [30, open()]];
+  assert.equal(trickEvents(fine(script)).length, 1, 'tuned: 0.35 s');
+  assert.equal(trickEvents(fine(script, { cfg: STARTING })).length, 0, 'starting value: 0.45 s');
 });
 
 test('each finger sends its own trick', () => {
@@ -367,25 +404,28 @@ test('the pose and the cursor hold during a tap contact', () => {
   }
 });
 
-test('a tap during wand play leaves the wand where it is', () => {
+test('a thumb on a curled finger during wand play is no tap, and the wand stays', () => {
   const hand = (finger) => rawHand({ curled: ['middle', 'ring', 'pinky'], touch: finger ? { finger, gap: 0.1 } : null });
   const steps = fine([[30, hand()], [15, hand('middle')], [10, hand()]]);
   assert.equal(named(steps, 'wand:end').length, 0);
   assert.equal(last(steps).state.pose, 'point');
-  assert.equal(trickEvents(steps).length, 1);
+  assert.equal(trickEvents(steps).length, 0);
 });
 
-test('a resting thumb holds the hand for 450 ms at most', () => {
-  const steps = fine([[40, open()], [100, touching('middle')]]); // 1 s of contact
+// Longer than the longest tap, in 10 ms frames.
+const RESTING = (LONGEST + 300) / 10;
+
+test('a resting thumb holds the hand no longer than the longest tap', () => {
+  const steps = fine([[40, open()], [RESTING, touching('middle')]]);
   assert.equal(trickEvents(steps).length, 0);
   assert.equal(last(steps).state.contact, null, 'the hold has ended');
   assert.notEqual(last(steps).state.pose, 'palm', 'the pose is free to change');
 });
 
 test('a resting thumb must open before that finger can tap again', () => {
-  const steps = fine([[40, open()], [100, touching('middle')], [20, touching('middle', 0.35)], [15, touching('middle')], [30, open()]]);
+  const steps = fine([[40, open()], [RESTING, touching('middle')], [20, touching('middle', 0.35)], [15, touching('middle')], [30, open()]]);
   assert.equal(trickEvents(steps).length, 0, 'it never opened past 0.45 s');
-  const reopened = fine([[40, open()], [100, touching('middle')], [30, open()], [15, touching('middle')], [30, open()]]);
+  const reopened = fine([[40, open()], [RESTING, touching('middle')], [30, open()], [15, touching('middle')], [30, open()]]);
   assert.equal(trickEvents(reopened).length, 1);
 });
 
@@ -393,9 +433,9 @@ test('a resting thumb does not move on and hold the hand again on the next finge
   const both = touching('middle');
   const [thumbX, thumbY] = both[4];
   both[16] = [thumbX + 0.03, thumbY, 0]; // the ring tip just as near, a touch further
-  const steps = fine([[40, open()], [100, both]]);
+  const steps = fine([[40, open()], [RESTING, both]]);
   const contacts = steps.filter(({ state }) => state.contact).length;
-  assert.ok(contacts <= 46, `${contacts} detections, about 10 ms each`);
+  assert.ok(contacts <= LONGEST / 10 + 1, `${contacts} detections, about 10 ms each`);
 });
 
 test('a hand that arrives with the thumb already touching starts no contact', () => {
@@ -407,6 +447,9 @@ test('with the thumb near two fingers, the nearest one counts', () => {
   const nearRing = touching('ring', 0.05);
   const [thumbX, thumbY] = nearRing[4];
   nearRing[12] = [thumbX + 0.03, thumbY, 0]; // the middle tip, 0.24 s away
+  // Its middle joint nearer the wrist too, so the middle finger still counts as
+  // straight, as a tap needs (DECISIONS §3); only the tip sits by the thumb.
+  nearRing[10] = [1 - 320 / VIDEO.width, (320 - 80) / VIDEO.height, 0];
   const steps = fine([[40, open()], [15, nearRing], [30, open()]]);
   assert.deepEqual(trickEvents(steps).map(({ type }) => type), ['trick:highfive']);
 });

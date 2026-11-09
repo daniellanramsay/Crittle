@@ -63,7 +63,8 @@ export const config = {
     pinch: { start: 0.30, end: 0.45, holdMs: 120 },
     point: { holdMs: 150 },
     confirmDetections: 3, // a new pose must be seen this many times in a row
-    tap: { start: 0.30, end: 0.45, indexFar: 0.45, minMs: 60, maxMs: 450, cooldownMs: 600 },
+    // Tuned on Daniella's recordings (DECISIONS §5): indexFar from 0.45, maxMs from 450.
+    tap: { start: 0.30, end: 0.45, indexFar: 0.35, minMs: 60, maxMs: 1200, cooldownMs: 600 },
     noHandMs: 300,
     hintAfterMs: 2000, // "Show your hand to the camera"
   },

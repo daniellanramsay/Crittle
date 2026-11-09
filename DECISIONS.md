@@ -138,6 +138,8 @@ Changes made after the plan doc, newest last. Each is already written into `docs
 | 2026-11-06 | Phase 2 device script: step 1 checks the preview switched off, step 5 says about one tap a second and counts from the tap log, and step 10 gains Try again checks. Each new tap restarts the command icon with a small pop | The 1.5 s icon left no gap between taps a second apart, and two taps a second lose every other one to the 600 ms cooldown. Try again was in "Done when" with no device step, and a preview that is off is new on the iPad |
 | 2026-11-06 | While a pinch is ending, the cursor holds still (PLAN §6.4) | Found by running the app: the fingers are already opening during the 3 confirming detections, which dragged a released bowl about 70 units |
 | 2026-11-06 | The camera corner says "Starting hand tracking…" until the first detection, and the hint's 2 s count from then. On the laptop, a Try again that is refused as well points to the browser's site settings (PLAN §6.5, §6.6) | The first detection can take seconds, and the hint would have appeared while tracking was still loading. A browser remembers a blocked camera across restarts, so "close and reopen" would be wrong there |
+| 2026-11-09 | A tap counts only while the other two of the middle, ring and pinky stay extended (PLAN §6.2's test) throughout. A tap is made with an open hand; a thumb on a curled finger, as when pointing, is never a tap (PLAN §6.3) | Daniella's recordings of 8 Nov: in all 14 real taps the other two fingers stayed straight (ratio 1.30 to 1.36), and in every accidental contact, while pointing or curling into a point, they were curled (0.02 to 0.69). The plan's rule fired 4 false taps while pointing and 1 in natural play, and duration couldn't tell the two apart (Daniella's approval) |
+| 2026-11-09 | The Phase 2 recordings table and device step 5 say about one tap every 2 s, start the taps as soon as recording begins, start the pinch recording with the hand open, and keep the hand in view until "Saved" | Daniella's taps last up to about 1 s and the 600 ms cooldown follows each, so one a second can't work. Taking it at that pace, a fifth tap that starts late is cut off by the end of the 10 s, a pinch held at the start counts, and a hand that leaves early adds a second no-hand period |
 
 ---
 
@@ -162,7 +164,8 @@ Every value changed from its starting value in `docs/PLAN.md`, once tested on Da
 
 | Date | Value | Old | New | Why |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-11-09 | Longest thumb tap (`gestures.tap.maxMs`) | 450 ms | 1200 ms | Daniella's taps are slow touches: 500 to 951 ms in her recordings of 8 Nov |
+| 2026-11-09 | Index distance that blocks a tap (`gestures.tap.indexFar`) | 0.45 *s* | 0.35 *s* | On one thumb-to-middle tap her index came to 0.42 *s*. A pinch still needs it below 0.30 *s*, so the two stay apart |
 
 ---
 

@@ -64,7 +64,9 @@ export function classify(frame, previous, now, cfg) {
     distances[finger] = distance(points[THUMB_TIP], points[TIPS[finger]]) / scale;
   }
   const smooth = smoothHand(previous.smooth, points, now / 1000, gestures.filter);
-  const taps = watchThumb(previous, distances, now, gestures);
+  const straight = {};
+  for (const finger of TAP_FINGERS) straight[finger] = isExtended(points, finger, gestures.extendedRatio);
+  const taps = watchThumb(previous, distances, straight, now, gestures);
   const { pose, candidate } = taps.contact
     ? { pose: previous.pose, candidate: null } // a contact holds the pose (PLAN §6.4)
     : choosePose(previous, points, distances, now, gestures);
@@ -107,7 +109,12 @@ function lostHand(previous) {
 // taps }. A finger is armed once the thumb is clear of it, so a thumb that is
 // already resting there can't start a contact. Anything that spoils a contact
 // disarms the finger until the thumb has opened past tap.end again.
-function watchThumb(previous, distances, now, { tap }) {
+//
+// A tap is made with an open hand: the other two tap fingers stay straight
+// throughout. A hand curling into a point, or a thumb resting on a curled
+// finger, has them curled, which is how Daniella's recordings told her real
+// taps from accidental ones (DECISIONS §3). straight says which are straight.
+function watchThumb(previous, distances, straight, now, { tap }) {
   const carrying = previous.pose === 'pinch' || previous.held !== null;
   const cooling = now < previous.cooldownUntil;
   const armed = { ...previous.armed };
@@ -117,12 +124,17 @@ function watchThumb(previous, distances, now, { tap }) {
     else if (cooling && distances[finger] < tap.start) armed[finger] = false;
   }
   const indexFar = distances.index > tap.indexFar;
+  const othersStraight = (finger) => TAP_FINGERS.every((other) => other === finger || straight[other]);
   const result = { contact: previous.contact, armed, cooldownUntil: previous.cooldownUntil, taps: [] };
 
   if (previous.contact) {
     const finger = touchedFinger(previous.contact.finger, distances, tap);
     const lasted = now - previous.contact.since;
-    if (distances[finger] > tap.end && indexFar) {
+    if (!othersStraight(finger)) {
+      // The hand is closing, not tapping.
+      disarmNearby(armed, distances, tap);
+      result.contact = null;
+    } else if (distances[finger] > tap.end && indexFar) {
       result.contact = null;
       if (lasted >= tap.minMs && lasted <= tap.maxMs) {
         result.taps = [finger];
@@ -140,7 +152,9 @@ function watchThumb(previous, distances, now, { tap }) {
   }
 
   if (!carrying && !cooling && indexFar) {
-    const touching = TAP_FINGERS.filter((finger) => armed[finger] && distances[finger] < tap.start);
+    const touching = TAP_FINGERS.filter((finger) => (
+      armed[finger] && distances[finger] < tap.start && othersStraight(finger)
+    ));
     if (touching.length > 0) {
       const nearest = touching.reduce((best, finger) => (distances[finger] < distances[best] ? finger : best));
       result.contact = { finger: nearest, since: now };
