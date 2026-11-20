@@ -5,6 +5,9 @@ art/source/*
 # Hand recordings for the gesture tests stay on this laptop (D9). Remove the next line to commit them.
 tests/fixtures/gesture-*.json
 
+# Python's cache, which Krita leaves next to tools/krita-setup.py when it runs it
+__pycache__/
+
 # Node and npm
 node_modules/
 *.tgz

@@ -293,7 +293,7 @@ These prevent known failure modes. Every phase keeps all of them.
 
 - `APP_VERSION` is `0.N.x` while phase N is being built, where N is the last finished phase tag plus 1 (0 before any tag). `/deploy` raises x by one. Finishing Phase 6 sets `1.0.0`.
 - The same value is written in `src/version.js` and on line 1 of `sw.js`; `tests/version.test.js` checks they match.
-- The version label sits in a corner of the screen. Tapping or clicking it 5 times within 3 s opens the developer panel (A4), which includes the error log (A6). In Phase 0, before the panel exists, it opens the error log. From Phase 1 the log is the panel's Errors tab; `errorlog.js` still owns the label and opens the panel, so the Errors tab works even if the game fails to load.
+- The version label sits in a corner of the screen. It adds "offline" when the app can't reach its server, so a tester can tell the stored copy from the latest files (A12). Tapping or clicking it 5 times within 3 s opens the developer panel (A4), which includes the error log (A6). In Phase 0, before the panel exists, it opens the error log. From Phase 1 the log is the panel's Errors tab; `errorlog.js` still owns the label and opens the panel, so the Errors tab works even if the game fails to load.
 
 ---
 

@@ -9,6 +9,7 @@
 
 const entries = []; // { time, level, message, stack }, oldest first
 let version = '?';
+let offline = false; // the app couldn't reach its server (A12)
 let settings = null; // numbers from config.js, once it has loaded
 let taps = []; // times of recent taps on the version label
 let adding = false;
@@ -25,6 +26,7 @@ const note = $('errorlog-note');
 
 wireUp();
 loadSettings();
+watchServer();
 
 function capture() {
   // The capture phase also sees elements such as <script> that fail to load;
@@ -205,14 +207,44 @@ async function copy() {
   }
 }
 
+function showVersion() {
+  const text = $('version-text');
+  if (text) text.textContent = offline ? `v${version} · offline` : `v${version}`;
+}
+
+// A12: the label says "offline" when the app can't reach its server, so a
+// tester can tell the stored copy from the latest files: the laptop with no
+// server running, or the iPad with no internet. The service worker handles only
+// GET requests, so a HEAD request goes to the server itself, and nothing is
+// stored. It asks when the app opens, on return, and when the network changes.
+function watchServer() {
+  const ask = () => {
+    fetch('./src/version.js', { method: 'HEAD', cache: 'no-store' }).then(
+      () => setOffline(false),
+      () => setOffline(true),
+    );
+  };
+  window.addEventListener('online', ask);
+  window.addEventListener('offline', () => setOffline(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') ask();
+  });
+  ask();
+}
+
+function setOffline(value) {
+  if (offline === value) return;
+  offline = value;
+  showVersion();
+}
+
 // The version and numbers arrive through import() rather than static imports,
 // so a broken version.js or config.js shows up here instead of stopping the log.
 function loadSettings() {
   import('../version.js')
     .then((module) => {
       version = module.APP_VERSION;
-      const text = $('version-text');
-      if (text) text.textContent = `v${version}`;
+      showVersion();
       render();
     })
     .catch((error) => add('error', ['The error log could not load version.js:', error]));
