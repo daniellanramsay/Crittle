@@ -829,9 +829,9 @@ Each is optional, and each gets its own plan before any work starts; the specifi
 | --- | --- | --- | --- |
 | L1 | Alerts and icon badges while the app is closed | A small push server and notification permission | The app sends only the time its next alert is due. Works for the iPad Home Screen app and the installed laptop app. |
 | L2 | Windows desktop app | The same code wrapped in a desktop shell such as Tauri, plus an installer | A borderless pet on the desktop even with the main app closed, a tray icon, alerts without a server, and an icon that follows the pet. |
-| L3 | More species | A new part set and interaction design per species | Dog first, as the closest to a cat. Then fish, with scale gradients and flake feeding instead of petting. Then bird, with perching and flight. |
+| L3 | More species | A new part set and interaction design per species | Dog first, as the closest to a cat; it plays fetch with a ball thrown by L5's throw gesture. Then fish, with scale gradients and flake feeding instead of petting. Then bird, with perching and flight. |
 | L4 | Native iPad app | A Mac with Xcode and a paid Apple Developer membership | A Home Screen widget showing the pet as pictures refreshed from time to time (not live animation), alerts without a server, and preset alternative icons. Wrapping with Capacitor would reuse the web code. |
-| L5 | More for the cat | Nothing new | Re-styling after adoption, long-haired breeds such as Maine Coon and Persian, more tricks, optional forgetting, sound, and moving one cat between devices automatically. |
+| L5 | More for the cat | Nothing new | Re-styling after adoption, long-haired breeds such as Maine Coon and Persian, more tricks, optional forgetting, sound, and moving one cat between devices automatically. A throw gesture: a fist opening quickly into a palm tosses a toy, such as a yarn ball or a toy fish, for the cat to chase (Daniella's idea, 20 Nov 2026). |
 
 ---
 
