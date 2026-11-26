@@ -1,6 +1,6 @@
 # Phase 2: Hands
 
-Status: Not started
+Status: Done 26 Nov 2026, tag phase-2, version 0.2.1
 
 - **Versions during this phase:** 0.2.x
 - **Previous phase:** tag `phase-1` must exist.
@@ -117,14 +117,14 @@ Run on the laptop at localhost, then in the installed laptop app and the install
 
 ## Done when
 
-- [ ] Replayed recordings give their expected results (`npm test`).
-- [ ] Petting, feeding by pinch and wand play by pointing work on both devices with the hand 40 to 80 cm from the camera.
-- [ ] At least 18 of 20 deliberate taps on each finger trigger correctly, and 2 minutes of normal play produce no accidental taps, on both devices.
-- [ ] A pinch never fires a tap, and a tap never fires a pinch.
-- [ ] Losing the hand starts a held item floating back within 400 ms, and it is on its shelf within 1 s.
-- [ ] The camera turns off when hidden, comes back on return, and Try again works, on both devices. On the iPad, after Don't Allow, Try again either asks again and carries on, or says to close and reopen the app, and doing that brings the prompt back.
-- [ ] Final thresholds are in `config.js` and recorded in `DECISIONS.md` §5.
-- [ ] `tools/krita-setup.py` creates the art document in Krita with every group and layer named exactly (Daniella confirms).
+- [x] Replayed recordings give their expected results (`npm test`).
+- [x] Petting, feeding by pinch and wand play by pointing work on both devices with the hand 40 to 80 cm from the camera.
+- [x] At least 18 of 20 deliberate taps on each finger trigger correctly, and 2 minutes of normal play produce no accidental taps, on both devices.
+- [x] A pinch never fires a tap, and a tap never fires a pinch.
+- [x] Losing the hand starts a held item floating back within 400 ms, and it is on its shelf within 1 s.
+- [x] The camera turns off when hidden, comes back on return, and Try again works, on both devices. On the iPad, after Don't Allow, Try again either asks again and carries on, or says to close and reopen the app, and doing that brings the prompt back. *On the iPad it asked again.*
+- [x] Final thresholds are in `config.js` and recorded in `DECISIONS.md` §5.
+- [x] `tools/krita-setup.py` creates the art document in Krita with every group and layer named exactly (Daniella confirms).
 
 ## Not in this phase
 
